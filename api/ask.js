@@ -1,10 +1,7 @@
-// AI tutor (optional). Needs ANTHROPIC_API_KEY. The request to Claude is built here from a few allowed
-// fields; the browser cannot choose the model, the token budget, tools or the system prompt.
-import Anthropic from "@anthropic-ai/sdk";
+// AI tutor. Runs on a free Gemini or Groq model chosen in Settings (lib/ai.js). The request is built here from a few
+// allowed fields; the browser chooses the provider, its own key and a model id, never the system prompt or token budget.
 import { getUser, json, isSameOriginJson } from "../lib/session.js";
-
-const MODEL = "claude-opus-5-5";
-const MAX_TOKENS = 1500;
+import { AiError, chat, resolveKey } from "../lib/ai.js";
 
 const BASE = `You are a patient Power BI tutor inside "Power BI Academy", a self-paced course built around a sample model:
 Sales (OrderID, OrderDate, CustomerKey, ProductKey, Quantity, UnitPrice, UnitCost), Product (ProductKey, Product, Category, Color, ListPrice, StandardCost),
@@ -50,32 +47,18 @@ function buildMessages(mode, body) {
 
 export async function POST(request) {
   if (!(await getUser(request))) return json({ error: "Sign in first." }, 401);
-  if (!process.env.ANTHROPIC_API_KEY) return json({ error: "The AI tutor is not configured (set ANTHROPIC_API_KEY)." }, 503);
   if (!isSameOriginJson(request)) return json({ error: "Bad request." }, 400);
   let body;
   try { body = JSON.parse((await request.text()).slice(0, 40000)); } catch { return json({ error: "Bad request." }, 400); }
   const mode = Object.hasOwn(MODES, body.mode) ? body.mode : null;
   const messages = mode && buildMessages(mode, body);
   if (!messages) return json({ error: "Nothing to ask." }, 400);
-
-  const client = new Anthropic();
   try {
-    const response = await client.beta.messages.create({
-      model: MODEL,
-      max_tokens: MAX_TOKENS,
-      system: MODES[mode],
-      messages,
-      output_config: { effort: "low" },
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    });
-    if (response.stop_reason === "refusal") return json({ error: "The tutor can't help with that one. Try rephrasing your question." }, 422);
-    const text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-    return json({ text: text || "(no answer)" });
+    const key = resolveKey(body.provider, body.key);
+    const text = await chat(body.provider, key, typeof body.model === "string" ? body.model : "", MODES[mode], messages);
+    return json({ text });
   } catch (e) {
-    if (e instanceof Anthropic.RateLimitError) return json({ error: "The tutor is busy. Try again in a minute." }, 429);
-    if (e instanceof Anthropic.AuthenticationError) return json({ error: "The tutor's API key is invalid." }, 503);
-    if (e instanceof Anthropic.APIError) return json({ error: `The tutor failed (${e.status ?? "network"}).` }, 502);
+    if (e instanceof AiError) return json({ error: e.message }, e.status);
     throw e;
   }
 }

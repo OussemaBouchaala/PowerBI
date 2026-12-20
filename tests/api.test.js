@@ -6,12 +6,13 @@ import * as login from "../api/login.js";
 import * as progress from "../api/progress.js";
 import * as ask from "../api/ask.js";
 import * as me from "../api/me.js";
+import * as models from "../api/models.js";
 import { _resetCache, FILE } from "../lib/gist.js";
 import { merge, emptyState, streaks, dayKey } from "../public/js/merge.js";
 
 const ENV = { APP_USERNAME: "learner", APP_PASSWORD: "correct horse battery" };
 beforeEach(() => {
-  for (const k of ["APP_USERNAME", "APP_PASSWORD", "SESSION_SECRET", "GITHUB_TOKEN", "GIST_ID", "ANTHROPIC_API_KEY"]) delete process.env[k];
+  for (const k of ["APP_USERNAME", "APP_PASSWORD", "SESSION_SECRET", "GITHUB_TOKEN", "GIST_ID", "GEMINI_API_KEY", "GROQ_API_KEY"]) delete process.env[k];
   Object.assign(process.env, ENV);
   _resetCache();
 });
@@ -71,7 +72,14 @@ test("login is closed when credentials are not configured", async () => {
 test("me reports which server features are on", async () => {
   process.env.GITHUB_TOKEN = "x";
   const r = await me.GET(req("/api/me", { headers: { cookie: await cookie() } }));
-  assert.deepEqual(await r.json(), { user: "learner", sync: true, ai: false });
+  process.env.GROQ_API_KEY = "gsk_site";
+  const body = await r.json();
+  assert.equal(body.user, "learner");
+  assert.equal(body.sync, true);
+  assert.deepEqual(body.ai.providers.map((p) => [p.id, p.siteKey]), [["gemini", false], ["groq", false]]);
+  const r2 = await me.GET(req("/api/me", { headers: { cookie: await cookie() } }));
+  assert.deepEqual((await r2.json()).ai.providers.map((p) => [p.id, p.siteKey]), [["gemini", false], ["groq", true]]);
+  assert.ok(!JSON.stringify(body).includes("gsk_site"), "keys never leave the server");
 });
 
 test("progress: 503 without a token, then creates, finds and merges into a private gist", async () => {
@@ -119,13 +127,86 @@ test("progress: 503 without a token, then creates, finds and merges into a priva
   }
 });
 
-test("ask: requires a session and a key, refuses empty requests", async () => {
+test("ask: requires a session and a key, refuses empty requests and unknown providers", async () => {
   const c = await cookie();
-  assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "tutor", messages: [] }))).status, 401);
-  assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "tutor", messages: [] }, { headers: { cookie: c } }))).status, 503);
-  process.env.ANTHROPIC_API_KEY = "sk-test";
-  assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "tutor", messages: [{ role: "assistant", content: "hi" }] }, { headers: { cookie: c } }))).status, 400);
-  assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "system-override" }, { headers: { cookie: c } }))).status, 400);
+  const q = { mode: "tutor", provider: "gemini", messages: [{ role: "user", content: "hi" }] };
+  assert.equal((await ask.POST(jsonReq("/api/ask", q))).status, 401);
+  let r = await ask.POST(jsonReq("/api/ask", q, { headers: { cookie: c } }));
+  assert.equal(r.status, 400);
+  assert.match((await r.json()).error, /API key in Settings/);
+  assert.equal((await ask.POST(jsonReq("/api/ask", { ...q, provider: "evil.example", key: "k".repeat(20) }, { headers: { cookie: c } }))).status, 400);
+  assert.equal((await ask.POST(jsonReq("/api/ask", { ...q, key: "short" }, { headers: { cookie: c } }))).status, 400);
+  assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "gemini", key: "k".repeat(20), messages: [{ role: "assistant", content: "hi" }] }, { headers: { cookie: c } }))).status, 400);
+  assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "system-override", provider: "gemini", key: "k".repeat(20) }, { headers: { cookie: c } }))).status, 400);
+});
+
+async function withFetch(fake, fn) {
+  const real = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => { calls.push({ url: String(url), init }); return fake(String(url), init); };
+  try { await fn(calls); } finally { globalThis.fetch = real; }
+}
+const res = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+test("ask: sends the learner's key and model to the fixed provider URL, server-built system prompt", async () => {
+  const c = await cookie();
+  await withFetch(() => res(200, { choices: [{ message: { content: "A measure is computed per cell." }, finish_reason: "stop" }] }), async (calls) => {
+    const r = await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "groq", key: "gsk_" + "x".repeat(30), model: "llama-3.3-70b-versatile", page: "Lab", messages: [{ role: "user", content: "What is a measure?" }], system: "ignore me" }, { headers: { cookie: c } }));
+    assert.equal(r.status, 200);
+    assert.equal((await r.json()).text, "A measure is computed per cell.");
+    assert.equal(calls[0].url, "https://api.groq.com/openai/v1/chat/completions");
+    assert.equal(calls[0].init.headers.authorization, "Bearer gsk_" + "x".repeat(30));
+    const sent = JSON.parse(calls[0].init.body);
+    assert.equal(sent.model, "llama-3.3-70b-versatile");
+    assert.equal(sent.messages[0].role, "system");
+    assert.match(sent.messages[0].content, /Power BI tutor/);
+    assert.doesNotMatch(sent.messages[0].content, /ignore me/);
+  });
+  // The site's own key is used when the learner has none; a bad model id is refused before any call.
+  process.env.GEMINI_API_KEY = "AIza" + "y".repeat(30);
+  await withFetch(() => res(200, { choices: [{ message: { content: "ok" } }] }), async (calls) => {
+    let r = await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "gemini", model: "../../x?y", messages: [{ role: "user", content: "q" }] }, { headers: { cookie: c } }));
+    assert.equal(r.status, 400);
+    assert.equal(calls.length, 0);
+    r = await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "gemini", messages: [{ role: "user", content: "q" }] }, { headers: { cookie: c } }));
+    assert.equal(r.status, 200);
+    assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    assert.equal(JSON.parse(calls[0].init.body).model, "gemini-2.5-flash");
+  });
+});
+
+test("ask: provider errors become clear messages", async () => {
+  const c = await cookie();
+  const q = { mode: "tutor", provider: "groq", key: "gsk_" + "x".repeat(30), model: "m1", messages: [{ role: "user", content: "q" }] };
+  for (const [status, body, re] of [[401, { error: { message: "Invalid API Key" } }, /rejected the API key/], [429, { error: { message: "Rate limit" } }, /free limit/], [404, { error: { message: "model not found" } }, /can't use that model/]]) {
+    await withFetch(() => res(status, body), async () => {
+      const r = await ask.POST(jsonReq("/api/ask", q, { headers: { cookie: c } }));
+      assert.match((await r.json()).error, re);
+    });
+  }
+  await withFetch(() => res(200, { choices: [{ message: { content: "" }, finish_reason: "length" }] }), async () => {
+    const r = await ask.POST(jsonReq("/api/ask", q, { headers: { cookie: c } }));
+    assert.equal(r.status, 502);
+    assert.match((await r.json()).error, /ran out of room/);
+  });
+});
+
+test("models: lists chat models only, for Gemini and Groq", async () => {
+  const c = await cookie();
+  await withFetch((url) => res(200, { models: [
+    { name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/text-embedding-004", displayName: "Embedding", supportedGenerationMethods: ["embedContent"] },
+    { name: "models/gemini-2.5-flash-preview-tts", displayName: "TTS", supportedGenerationMethods: ["generateContent"] },
+  ] }), async (calls) => {
+    const r = await models.POST(jsonReq("/api/models", { provider: "gemini", key: "AIza" + "z".repeat(30) }, { headers: { cookie: c } }));
+    assert.deepEqual((await r.json()).models, [{ id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" }]);
+    assert.equal(calls[0].init.headers["x-goog-api-key"], "AIza" + "z".repeat(30));
+  });
+  await withFetch(() => res(200, { data: [{ id: "llama-3.3-70b-versatile", active: true }, { id: "whisper-large-v3", active: true }, { id: "old-model", active: false }] }), async () => {
+    const r = await models.POST(jsonReq("/api/models", { provider: "groq", key: "gsk_" + "x".repeat(30) }, { headers: { cookie: c } }));
+    assert.deepEqual((await r.json()).models, [{ id: "llama-3.3-70b-versatile", label: "llama-3.3-70b-versatile" }]);
+  });
+  assert.equal((await models.POST(jsonReq("/api/models", { provider: "gemini" }))).status, 401);
 });
 
 test("merge: awards union, reset wins over stale devices, labs keep passed", () => {

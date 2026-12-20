@@ -18,7 +18,10 @@ DAX you write runs in a real engine inside the browser, so every example and lab
   - Visual labs: pick the visual, axis and value that answer a business question.
 - **An exam per track** (10 random questions, 80% to pass), a **DAX sandbox**, **spaced-repetition review** of the
   flashcards, XP, levels, streaks and badges.
-- **Optional AI tutor** (Claude) for questions, feedback on your explanations and lab hints.
+- **A roadmap** of every lesson, lab and exam in order, with progress and the next step.
+- **AI tutor** on a free Google Gemini or Groq model, for questions, feedback on your explanations and lab hints.
+  Open **AI settings**, paste a free key ([Gemini](https://aistudio.google.com/apikey), [Groq](https://console.groq.com/keys)),
+  load the models and pick one. The key stays in your browser and is passed to the provider only through this site.
 
 ## Deploy on Vercel
 
@@ -33,7 +36,7 @@ DAX you write runs in a real engine inside the browser, so every example and lab
    | `SESSION_SECRET` | recommended | a long random string (e.g. `openssl rand -hex 32`) |
    | `GITHUB_TOKEN` | for progress sync | a GitHub token with only the `gist` scope |
    | `GIST_ID` | no | an existing gist id; otherwise one private gist is created on the first save |
-   | `ANTHROPIC_API_KEY` | no | enables the AI tutor |
+   | `GEMINI_API_KEY` / `GROQ_API_KEY` | no | a default free key for the AI tutor, so learners don't need their own |
 
 3. Redeploy so the variables take effect, open the site and sign in.
 
@@ -66,4 +69,4 @@ npm test                     # DAX engine, Power Query, lab checkers, content an
   - `js/checks.js`: lab checkers; `js/curriculum.js`: tracks, labs and badges; `content/`: lessons and lab briefs
     in Markdown with `:::` blocks.
 - `middleware.js` protects every page and API behind the signed session cookie set by `api/login.js`.
-- `api/progress.js` reads and writes the gist; `api/ask.js` calls Claude for the tutor.
+- `api/progress.js` reads and writes the gist; `api/ask.js` and `api/models.js` call Gemini or Groq (`lib/ai.js`, fixed hosts only).

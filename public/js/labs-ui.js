@@ -9,6 +9,7 @@ import { STEP_TYPES, runQuery, toM, isErr, show as showCell } from "./pq.js";
 import { getState, update, award, toast } from "./store.js";
 import { renderBlocks, bindBlockActions, on, loadBrief, runDefinitions, parseColRef, insertIndent, session, ask } from "./app.js";
 import { chartSvg } from "./viz.js";
+import { aiReady } from "./ai-settings.js";
 
 function labState(id) { return getState().labs[id] || {}; }
 function saveWork(id, work) {
@@ -61,8 +62,9 @@ export async function renderLab(app, id) {
     btn.disabled = hintN >= brief.hints.length;
   });
   on(app, "click", '[data-action="ai-hint"]', async (e, btn) => {
-    btn.disabled = true;
     const out = app.querySelector("#lab-results");
+    if (!aiReady(session.me)) { out.innerHTML = `<p class="hint">The AI tutor needs a free API key first. <button class="link" data-action="open-ai-settings">Open AI settings</button> to add a free Gemini or Groq key.</p>`; return; }
+    btn.disabled = true;
     out.innerHTML = `<p class="muted">The tutor is looking at your work…</p>`;
     try {
       const last = api.check();
