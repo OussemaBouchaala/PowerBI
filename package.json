@@ -1,0 +1,16 @@
+{
+  "name": "powerbi-academy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Learn Power BI by doing: lessons, labs with checkers, an in-browser DAX engine, spaced review and PL-300 style exams.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test \"tests/*.test.js\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
+    "@vercel/functions": "^4.0.5"
+  }
+}
