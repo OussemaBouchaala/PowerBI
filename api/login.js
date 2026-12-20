@@ -5,6 +5,12 @@ const attempts = new Map();
 const WINDOW = 10 * 60 * 1000;
 const LIMIT = 10;
 
+// A value pasted into Vercel's settings with surrounding spaces or quotes ("fahmi") still works.
+function envValue(name) {
+  const v = String(process.env[name] ?? "").trim();
+  return /^(["']).*\1$/.test(v) && v.length >= 2 ? v.slice(1, -1) : v;
+}
+
 export async function POST(request) {
   if (!authConfigured()) return json({ error: "Login is not configured on the server (set APP_USERNAME and APP_PASSWORD)." }, 503);
   if (!isSameOriginJson(request)) return json({ error: "Bad request." }, 400);
@@ -18,8 +24,10 @@ export async function POST(request) {
   try { body = await request.json(); } catch { return json({ error: "Bad request." }, 400); }
   const username = typeof body.username === "string" ? body.username.slice(0, 200) : "";
   const password = typeof body.password === "string" ? body.password.slice(0, 200) : "";
-  const okUser = await safeEqual(username, process.env.APP_USERNAME);
-  const okPass = await safeEqual(password, process.env.APP_PASSWORD);
+  // Usernames ignore case and surrounding spaces (phones capitalise the first letter); spaces pasted around
+  // the values in Vercel's settings are ignored too. The password itself stays case-sensitive.
+  const okUser = await safeEqual(username.trim().toLowerCase(), envValue("APP_USERNAME").toLowerCase());
+  const okPass = await safeEqual(password, envValue("APP_PASSWORD"));
   if (!(okUser && okPass)) {
     rec.n++;
     attempts.set(ip, rec);
@@ -27,6 +35,6 @@ export async function POST(request) {
     return json({ error: "Wrong username or password." }, 401);
   }
   attempts.delete(ip);
-  const token = await createSession(process.env.APP_USERNAME);
+  const token = await createSession(envValue("APP_USERNAME"));
   return json({ ok: true }, 200, { "set-cookie": sessionCookie(token, request) });
 }

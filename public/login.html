@@ -15,8 +15,14 @@
     label { display: block; font-weight: 600; margin: 14px 0 6px; }
     input { width: 100%; padding: 10px 12px; font: inherit; border: 1px solid #8a8886; border-radius: 8px; }
     input:focus-visible, button:focus-visible { outline: 3px solid #0f6cbd; outline-offset: 2px; }
-    button { margin-top: 22px; width: 100%; padding: 11px; font: inherit; font-weight: 700; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
-    button[disabled] { opacity: .7; cursor: progress; }
+    .submit { margin-top: 22px; width: 100%; padding: 11px; font: inherit; font-weight: 700; border: 0; border-radius: 8px; background: var(--brand); color: #fff; cursor: pointer; }
+    .submit[disabled] { opacity: .7; cursor: progress; }
+    .pw { position: relative; }
+    .pw input { padding-right: 48px; }
+    .eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+    .eye:hover { color: var(--ink); background: #f3f2f1; }
+    .eye .shut, .eye[aria-pressed="true"] .open { display: none; }
+    .eye[aria-pressed="true"] .shut { display: block; }
     .error { color: var(--bad); margin-top: 14px; min-height: 1.5em; }
   </style>
 </head>
@@ -27,10 +33,16 @@
     <p>Sign in to continue learning.</p>
     <form id="login" novalidate>
       <label for="u">Username</label>
-      <input id="u" name="username" autocomplete="username" required autofocus>
+      <input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required autofocus>
       <label for="p">Password</label>
-      <input id="p" name="password" type="password" autocomplete="current-password" required>
-      <button type="submit">Sign in</button>
+      <div class="pw">
+        <input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <button type="button" class="eye" aria-label="Show password" aria-pressed="false" aria-controls="p">
+          <svg class="open" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+          <svg class="shut" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.8"/></svg>
+        </button>
+      </div>
+      <button type="submit" class="submit">Sign in</button>
       <div class="error" role="alert" aria-live="assertive"></div>
     </form>
   </main>

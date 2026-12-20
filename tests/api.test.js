@@ -151,3 +151,14 @@ test("streaks use local days and survive an unfinished today", () => {
   assert.equal(st.best, 2);
   assert.equal(dayKey(new Date(2026, 0, 1, 0, 30).getTime()), "2026-01-01");
 });
+
+test("login: username ignores case and spaces, env values are trimmed, password stays case-sensitive", async () => {
+  process.env.APP_USERNAME = " \"learner\" ";
+  process.env.APP_PASSWORD = "correct horse battery\n";
+  let r = await login.POST(jsonReq("/api/login", { username: "Learner ", password: "correct horse battery" }));
+  assert.equal(r.status, 200);
+  const token = decodeURIComponent(r.headers.get("set-cookie").match(/pbi_session=([^;]+)/)[1]);
+  assert.deepEqual(await verifySession(token), { user: "learner" });
+  r = await login.POST(jsonReq("/api/login", { username: "learner", password: "Correct horse battery" }));
+  assert.equal(r.status, 401);
+});
