@@ -11,6 +11,7 @@ import { getState, update, award, xp, onChange, startSync, getSyncStatus, resetP
 import { levelOf, streaks, dayKey } from "./merge.js";
 import { matrixHtml, tablePreviewHtml, chartSvg } from "./viz.js";
 import { renderLab } from "./labs-ui.js";
+import { getAiSettings, saveAiSettings, clearAiSettings, aiReady } from "./ai-settings.js";
 
 const root = document.getElementById("app");
 let app = root; // replaced by a fresh element on every route, so view listeners never pile up
@@ -90,6 +91,7 @@ const routes = [
   [/^#\/sandbox$/, viewSandbox],
   [/^#\/review$/, viewReview],
   [/^#\/progress$/, viewProgress],
+  [/^#\/roadmap$/, viewRoadmap],
 ];
 
 async function route() {
@@ -119,6 +121,63 @@ async function route() {
   app = document.createElement("div");
   root.replaceChildren(app);
   app.innerHTML = `<h1>Not found</h1><p><a href="#/">Back home</a></p>`;
+}
+
+// ------------------------------------------------------------------------------------------ roadmap
+
+function viewRoadmap() {
+  setTitle("Roadmap");
+  const s = getState();
+  const next = nextStep();
+  let total = 0, done = 0, minutesLeft = 0;
+  const node = (kind, href, title, minutes, isDone, locked) => {
+    total++;
+    if (isDone) done++; else minutesLeft += minutes || 0;
+    const here = !isDone && next && next.href === href;
+    const cls = isDone ? "done" : here ? "here" : locked ? "locked" : "todo";
+    const icon = isDone ? "✓" : kind === "lab" ? "🧪" : kind === "exam" ? "🎯" : "📖";
+    const label = kind === "lab" ? "Lab" : kind === "exam" ? "Exam" : "Lesson";
+    const inner = `<span class="rm-dot" aria-hidden="true">${icon}</span>
+      <span class="rm-text"><small>${label}${minutes ? ` · ${minutes} min` : ""}</small><b>${esc(title)}</b>${here ? `<span class="rm-here">You are here</span>` : ""}</span>`;
+    const sr = isDone ? " (done)" : here ? " (next step)" : locked ? " (locked)" : "";
+    return `<li class="rm-node ${cls}">${locked && !isDone ? `<span class="rm-link" aria-disabled="true">${inner}<span class="sr-only">${sr}</span></span>` : `<a class="rm-link" href="${href}"${here ? ' aria-current="step"' : ""}>${inner}<span class="sr-only">${sr}</span></a>`}</li>`;
+  };
+  const stages = TRACKS.map((t, i) => {
+    const items = [];
+    let trackDone = true;
+    for (const l of t.lessons) {
+      const lDone = Boolean(s.lessons[l.id] && s.lessons[l.id].done);
+      trackDone = trackDone && lDone;
+      items.push(node("lesson", `#/lesson/${l.id}`, l.title, l.minutes, lDone, false));
+      for (const lab of labsFor(l.id)) {
+        const passed = Boolean(s.labs[lab.id] && s.labs[lab.id].passed);
+        trackDone = trackDone && passed;
+        items.push(node("lab", `#/lab/${lab.id}`, lab.title, lab.minutes, passed, !lDone));
+      }
+    }
+    const ex = s.exams[t.id];
+    trackDone = trackDone && Boolean(ex && ex.passed);
+    items.push(node("exam", `#/exam/${t.id}`, `${t.title} exam`, 15, Boolean(ex && ex.passed), false));
+    return `<section class="rm-stage${trackDone ? " complete" : ""}">
+      <header class="rm-head"><span class="rm-num" aria-hidden="true">${trackDone ? "✓" : i + 1}</span>
+        <div><h2><a href="#/track/${t.id}">${esc(t.title)}</a></h2>
+        <p class="small muted">${esc(t.summary)}${t.exam ? ` <span class="tag">PL-300: ${esc(t.exam)}</span>` : ""}</p></div></header>
+      <ol class="rm-nodes">${items.join("")}</ol>
+    </section>`;
+  }).join("");
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const hours = Math.round(minutesLeft / 6) / 10;
+  app.innerHTML = `<h1>Roadmap</h1>
+    <p class="lead">Your path from zero to the PL-300 exam: ${TRACKS.length} stages, each with lessons, hands-on labs and an exam. Labs open once you finish their lesson.</p>
+    <div class="card rm-summary">
+      <div class="rm-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="Course progress"><span style="width:${pct}%"></span></div>
+      <p><b>${done} of ${total}</b> steps done (${pct}%)${minutesLeft ? ` · about <b>${hours} h</b> of work left` : ""}.</p>
+      ${next ? `<a class="btn primary" href="${next.href}">Next: ${esc(next.label)} →</a>` : `<p class="callout key">Every step is done. You are ready to book the real PL-300 exam.</p>`}
+    </div>
+    <div class="roadmap">${stages}
+      <section class="rm-stage rm-goal"><header class="rm-head"><span class="rm-num" aria-hidden="true">🏁</span>
+        <div><h2>Goal: Microsoft PL-300</h2><p class="small muted">Power BI Data Analyst certification. Review your flashcards and retake any track exam below 100% before booking it.</p></div></header></section>
+    </div>`;
 }
 
 // --------------------------------------------------------------------------------------------- home
@@ -156,6 +215,7 @@ function viewHome() {
       <div class="row">
         ${next ? `<a class="btn primary" href="${next.href}">Continue: ${esc(next.label)} →</a>` : `<span class="callout key">Everything done. Time for the real PL-300!</span>`}
         ${due ? `<a class="btn" href="#/review">Review ${due} card${due > 1 ? "s" : ""}</a>` : ""}
+        <a class="btn" href="#/roadmap">See the roadmap</a>
         <a class="btn" href="#/sandbox">Open the DAX sandbox</a>
       </div>
     </section>
@@ -246,7 +306,7 @@ function renderBlock(b, key, ctx) {
         <label class="sr-only" for="ex-${key}">Your explanation</label>
         <textarea id="ex-${key}" rows="4" placeholder="Write 2 to 4 sentences in your own words"></textarea>
         <div class="row">
-          ${session.me && session.me.ai ? `<button class="btn primary" data-action="explain-ai">Get feedback from the AI tutor</button>` : ""}
+          <button class="btn primary" data-action="explain-ai">Get feedback from the AI tutor</button>
           <button class="btn" data-action="explain-model">Compare with a model answer</button>
         </div>
         <div class="ai-out" aria-live="polite"></div>
@@ -409,6 +469,7 @@ export function bindBlockActions(root, ctx) {
     const answer = box.querySelector("textarea").value.trim();
     const out = box.querySelector(".ai-out");
     if (answer.length < 20) { out.innerHTML = `<p class="hint">Write at least a couple of sentences first.</p>`; return; }
+    if (!aiReady(session.me)) { out.innerHTML = `<p class="hint">${NOT_SET_UP} ${setupLink()}</p>`; return; }
     btn.disabled = true;
     out.innerHTML = `<p class="muted">The tutor is reading your answer…</p>`;
     try {
@@ -683,6 +744,151 @@ function badgeStats() {
   };
 }
 
+// Any popup closes on Escape (native) and on a click outside its box.
+export function lightDismiss(dlg) {
+  dlg.addEventListener("click", (e) => {
+    if (e.target !== dlg) return; // clicks inside the content land on its children
+    const r = dlg.getBoundingClientRect();
+    const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inside) dlg.close();
+  });
+}
+
+export function openAiSettings() {
+  const me = session.me;
+  if (!me || !me.ai) { toast("AI settings need the site's server."); return; }
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  const opener = document.activeElement;
+  const app = document.createElement("dialog");
+  app.className = "popup ai-settings";
+  app.setAttribute("aria-labelledby", "ai-settings-title");
+  document.body.appendChild(app);
+  lightDismiss(app);
+  app.addEventListener("click", (e) => { if (e.target.closest('[data-action="close"]')) app.close(); });
+  app.addEventListener("close", () => { app.remove(); if (opener && opener.isConnected) opener.focus(); });
+  const providers = me.ai.providers;
+  let s = getAiSettings();
+  if (!providers.some((p) => p.id === s.provider)) s.provider = providers[0].id;
+  let models = [];
+  const prov = () => providers.find((p) => p.id === s.provider);
+  const modelOptions = () => {
+    const list = models.length ? models : (s.model ? [{ id: s.model, label: s.model }] : []);
+    if (!list.length) return `<option value="">Load the models first</option>`;
+    return list.map((m) => `<option value="${esc(m.id)}"${m.id === s.model ? " selected" : ""}>${esc(m.label === m.id ? m.id : `${m.label} (${m.id})`)}</option>`).join("");
+  };
+  const draw = () => {
+    const p = prov();
+    app.innerHTML = `<div class="popup-head"><h2 id="ai-settings-title">AI tutor settings</h2><button class="btn small" data-action="close" aria-label="Close">✕</button></div>
+      <section class="settings">
+        <p>The tutor answers questions, gives feedback on your explanations and nudges you in labs. It runs on a free model from
+          Google Gemini or Groq, with your own free API key.</p>
+        <form id="ai-form" novalidate>
+          <label for="ai-provider">Provider</label>
+          <select id="ai-provider" name="provider">${providers.map((x) => `<option value="${esc(x.id)}"${x.id === s.provider ? " selected" : ""}>${esc(x.label)} (free tier)</option>`).join("")}</select>
+
+          <label for="ai-key">API key</label>
+          <div class="pw">
+            <input id="ai-key" name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(s.key)}" placeholder="${p.siteKey ? "Optional: the site already has a key" : "Paste your key"}">
+            <button type="button" class="eye" data-action="toggle-key" aria-label="Show key" aria-pressed="false">
+              <svg class="open" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              <svg class="shut" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
+          </div>
+          <p class="small muted">Get a free key at <a href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">${esc(new URL(p.keyUrl).host)}</a>.
+            ${p.siteKey ? "The site owner set a default key, so you can leave this empty." : ""}
+            Your key stays in this browser. It is sent through this site only to ${esc(p.label)}, and never saved to GitHub.</p>
+
+          <label for="ai-model">Model</label>
+          <div class="row">
+            <select id="ai-model" name="model">${modelOptions()}</select>
+            <button type="button" class="btn" data-action="load-models">Load models</button>
+          </div>
+          <p class="small muted">Suggested: <code>${esc(p.defaultModel)}</code>. Free tiers have per-minute limits; if one model is busy, pick another.</p>
+
+          <div class="row actions">
+            <button class="btn primary" type="submit">Save</button>
+            <button class="btn" type="button" data-action="test-ai">Save and test</button>
+            <button class="btn" type="button" data-action="clear-ai">Remove my key</button>
+          </div>
+          <div class="ai-status" role="status" aria-live="polite"></div>
+        </form>
+      </section>`;
+  };
+  const status = (html, cls = "") => { const el = app.querySelector(".ai-status"); el.className = `ai-status ${cls}`; el.innerHTML = html; };
+  const read = () => {
+    const f = app.querySelector("#ai-form");
+    s = { provider: f.provider.value, key: f.key.value.trim(), model: f.model.value };
+  };
+  draw();
+  app.showModal();
+  app.querySelector("#ai-key").focus();
+
+  on(app, "change", "#ai-provider", () => {
+    read();
+    const saved = getAiSettings();
+    const same = s.provider === saved.provider;
+    s.key = same ? saved.key : "";
+    s.model = same ? saved.model : "";
+    models = [];
+    draw();
+  });
+  on(app, "click", '[data-action="toggle-key"]', (e, btn) => {
+    const input = app.querySelector("#ai-key");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.setAttribute("aria-pressed", String(show));
+    btn.setAttribute("aria-label", show ? "Hide key" : "Show key");
+  });
+  on(app, "click", '[data-action="load-models"]', async (e, btn) => {
+    read();
+    btn.disabled = true;
+    status("Loading models…");
+    try {
+      const r = await fetch("/api/models", { method: "POST", headers: { "content-type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ provider: s.provider, key: s.key }) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || `Couldn't load the models (HTTP ${r.status}).`);
+      models = body.models || [];
+      if (!models.length) throw new Error("No chat models are available for this key.");
+      if (!models.some((m) => m.id === s.model)) s.model = (models.find((m) => m.id === prov().defaultModel) || models[0]).id;
+      draw();
+      status(`${models.length} models loaded. Choose one, then Save.`, "ok");
+    } catch (err) {
+      status(esc(err.message), "error");
+    } finally {
+      const b = app.querySelector('[data-action="load-models"]');
+      if (b) b.disabled = false;
+    }
+  });
+  on(app, "submit", "#ai-form", (e) => {
+    e.preventDefault();
+    read();
+    saveAiSettings(s);
+    status(aiReady(session.me) ? "Saved. The tutor will use these settings." : "Saved, but the tutor still needs an API key.", aiReady(session.me) ? "ok" : "");
+  });
+  on(app, "click", '[data-action="test-ai"]', async (e, btn) => {
+    read();
+    saveAiSettings(s);
+    if (!aiReady(session.me)) { status("Add an API key first.", "error"); return; }
+    btn.disabled = true;
+    status("Asking the model a test question…");
+    try {
+      const text = await ask("tutor", { page: "Settings", messages: [{ role: "user", content: "In one short sentence, what is a DAX measure?" }] });
+      status(`<b>It works.</b> ${md(text)}`, "ok");
+    } catch (err) {
+      status(esc(err.message), "error");
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  on(app, "click", '[data-action="clear-ai"]', () => {
+    clearAiSettings();
+    s = getAiSettings();
+    models = [];
+    draw();
+    status("Your key was removed from this browser.", "ok");
+  });
+}
+
 function viewProgress() {
   setTitle("Progress");
   const s = getState();
@@ -758,15 +964,18 @@ export async function ask(mode, payload) {
     method: "POST",
     headers: { "content-type": "application/json" },
     credentials: "same-origin",
-    body: JSON.stringify({ mode, ...payload }),
+    body: JSON.stringify({ mode, ...payload, ...getAiSettings() }),
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || `The tutor is unavailable (HTTP ${r.status}).`);
   return body.text;
 }
 
+const NOT_SET_UP = "The AI tutor needs a free API key first.";
+const setupLink = () => `<button class="link" data-action="open-ai-settings">Open AI settings</button> to add a free Gemini or Groq key.`;
+
 function setupTutor() {
-  if (!session.me || !session.me.ai) return;
+  if (!session.me || !session.me.ai) return; // static preview without the server
   const btn = document.createElement("button");
   btn.className = "btn primary tutor-fab";
   btn.textContent = "Ask the tutor";
@@ -775,18 +984,23 @@ function setupTutor() {
   const dlg = document.createElement("dialog");
   dlg.className = "tutor";
   dlg.setAttribute("aria-label", "AI tutor");
-  dlg.innerHTML = `<div class="tutor-head"><h2>AI tutor</h2><button class="btn small" data-action="close" aria-label="Close">✕</button></div>
+  dlg.innerHTML = `<div class="tutor-head"><h2>AI tutor</h2><span class="spacer"></span><button class="btn small" data-action="open-ai-settings">Settings</button><button class="btn small" data-action="close" aria-label="Close">✕</button></div>
     <div class="msgs" aria-live="polite"><p class="muted">Ask about anything in Power BI: DAX, Power Query, modeling, visuals or the service. The tutor knows which page you are on, and gives hints for labs rather than full answers.</p></div>
     <form class="tutor-form"><label class="sr-only" for="tutor-q">Your question</label><textarea id="tutor-q" rows="2" placeholder="Why does my measure show the same value on every row?"></textarea><button class="btn primary">Send</button></form>`;
   document.body.appendChild(dlg);
+  lightDismiss(dlg);
   const history = [];
   btn.addEventListener("click", () => { dlg.showModal(); dlg.querySelector("textarea").focus(); });
-  dlg.querySelector('[data-action="close"]').addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => { if (e.target.closest('[data-action="close"]')) dlg.close(); });
   dlg.querySelector("form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const ta = dlg.querySelector("textarea");
     const q = ta.value.trim();
     if (!q) return;
+    if (!aiReady(session.me)) {
+      dlg.querySelector(".msgs").insertAdjacentHTML("beforeend", `<div class="msg bot">${NOT_SET_UP} <button class="link" data-action="open-ai-settings">Open AI settings</button> to add a free Gemini or Groq key.</div>`);
+      return;
+    }
     ta.value = "";
     const msgs = dlg.querySelector(".msgs");
     msgs.insertAdjacentHTML("beforeend", `<div class="msg me">${esc(q)}</div>`);
@@ -820,6 +1034,7 @@ async function boot() {
   } catch { /* offline or static preview: run without server features */ }
   onChange(renderHeader);
   renderHeader();
+  document.addEventListener("click", (e) => { if (e.target.closest('[data-action="open-ai-settings"]')) { e.preventDefault(); openAiSettings(); } });
   window.addEventListener("hashchange", route);
   await route();
   setupTutor();
