@@ -1,188 +1,115 @@
-// Lesson format parser and a small, safe Markdown renderer (everything is escaped first).
+// Course texts: a small, safe Markdown renderer (everything is escaped first) and the parsers for lessons, briefs and exams.
 //
-// Lessons are split into parts on "## " headings. Blocks open with ":::name args" and close with ":::".
-//   hook, analogy, key, mistake            styled callouts (Markdown inside)
-//   reveal <title>                          collapsible
-//   predict <question> --- <answer>         think first, then reveal
-//   check                                   "? question", "- wrong", "* right", "> why"
-//   cards                                   "question :: answer" per line (go to the Review deck)
-//   explain <prompt> --- <model answer>     write an explanation; AI feedback or model answer
-//   dax [by=Table[Col]] [filter=Table[Col]:value]   runnable DAX definitions shown as a matrix
+// A lesson is split into parts on "## " headings. Blocks open with ":::name args" and close with ":::".
+//   hook, analogy, key, mistake            callouts (Markdown inside)
+//   reveal <title>                         collapsible
+//   predict <question> --- <answer>        the answer is shown after a guess
+//   check                                  "? question", "- wrong", "* right", "> why"
+//   cards                                  "question :: answer" per line; they join the Review deck
+//   explain <prompt> --- <model answer>    the learner writes, then compares or asks the tutor
+//   dax [by=T[C]] [filter=T[C]:value]      runnable, editable DAX
+//   report                                 a small report with cross-filtering
 
-export function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-}
+const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ENTITIES[c]);
+const linesOf = (src) => String(src || "").replace(/\r\n/g, "\n").split("\n");
 
-function inline(text) {
-  let s = esc(text);
+/** Inline Markdown: code, bold, italics and http(s) links. */
+export function inline(text) {
   const codes = [];
-  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
-  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
-  s = s.replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, "$1<em>$2</em>");
-  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, t, u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`);
-  s = s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
-  return s;
+  return esc(text)
+    .replace(/`([^`]+)`/g, (_, c) => `\0${codes.push(c) - 1}\0`)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?!\w)/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+    .replace(/\0(\d+)\0/g, (_, i) => `<code>${codes[i]}</code>`);
 }
 
+const LIST = { ul: /^\s*[-*]\s+/, ol: /^\s*\d+\.\s+/ }, ROW = /^\|.*\|\s*$/, SPECIAL = /^(```|#{1,4}\s|\||\s*[-*]\s+|\s*\d+\.\s+)/;
 export function md(src) {
-  const lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
-  const out = [];
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-    if (!line.trim()) { i++; continue; }
-    const fence = line.match(/^```\s*([\w-]*)\s*$/);
-    if (fence) {
-      const lang = fence[1] || "text";
-      const body = [];
-      i++;
-      while (i < lines.length && !/^```\s*$/.test(lines[i])) body.push(lines[i++]);
-      i++;
-      out.push(`<pre class="code" data-lang="${esc(lang)}"><code>${esc(body.join("\n"))}</code></pre>`);
-      continue;
+  const lines = linesOf(src), out = [];
+  const take = (while_) => { const got = []; while (lines.length && while_(lines[0])) got.push(lines.shift()); return got; };
+  while (lines.length) {
+    const line = lines[0], fence = line.match(/^```\s*([\w-]*)\s*$/), h = line.match(/^(#{1,4})\s+(.*)$/), list = Object.keys(LIST).find((k) => LIST[k].test(line));
+    if (!line.trim()) lines.shift();
+    else if (fence) {
+      lines.shift();
+      const body = take((l) => !/^```\s*$/.test(l));
+      lines.shift();
+      out.push(`<pre class="code" data-lang="${esc(fence[1] || "text")}"><code>${esc(body.join("\n"))}</code></pre>`);
+    } else if (h) {
+      const n = Math.min(4, h[1].length + 1);
+      out.push(`<h${n}>${inline(h[2])}</h${n}>`);
+      lines.shift();
+    } else if (ROW.test(line)) {
+      const [head, ...body] = take((l) => ROW.test(l)).filter((r) => !/^[\s|:-]+$/.test(r)).map((r) => r.trim().slice(1, -1).split("|").map((c) => inline(c.trim())));
+      out.push(`<div class="scroll"><table><thead><tr><th>${head.join("</th><th>")}</th></tr></thead><tbody>${body.map((r) => `<tr><td>${r.join("</td><td>")}</td></tr>`).join("")}</tbody></table></div>`);
+    } else if (list) out.push(`<${list}>${take((l) => LIST[list].test(l)).map((l) => `<li>${inline(l.replace(LIST[list], ""))}</li>`).join("")}</${list}>`);
+    else {
+      const first = lines.shift();
+      out.push(`<p>${inline([first, ...take((l) => l.trim() && !SPECIAL.test(l))].join(" "))}</p>`);
     }
-    const h = line.match(/^(#{1,4})\s+(.*)$/);
-    if (h) {
-      const level = Math.min(4, h[1].length + 1);
-      out.push(`<h${level}>${inline(h[2])}</h${level}>`);
-      i++;
-      continue;
-    }
-    if (/^\|.*\|\s*$/.test(line)) {
-      const rows = [];
-      while (i < lines.length && /^\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
-      const cells = (r) => r.trim().slice(1, -1).split("|").map((c) => c.trim());
-      const head = cells(rows[0]);
-      const body = rows.slice(rows[1] && /^[\s|:-]+$/.test(rows[1]) ? 2 : 1).map(cells);
-      out.push(`<div class="table-wrap"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
-      continue;
-    }
-    if (/^\s*[-*]\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*]\s+/, ""));
-      out.push(`<ul>${items.map((t) => `<li>${inline(t)}</li>`).join("")}</ul>`);
-      continue;
-    }
-    if (/^\s*\d+\.\s+/.test(line)) {
-      const items = [];
-      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) items.push(lines[i++].replace(/^\s*\d+\.\s+/, ""));
-      out.push(`<ol>${items.map((t) => `<li>${inline(t)}</li>`).join("")}</ol>`);
-      continue;
-    }
-    const para = [];
-    while (i < lines.length && lines[i].trim() && !/^(```|#{1,4}\s|\||\s*[-*]\s+|\s*\d+\.\s+)/.test(lines[i])) para.push(lines[i++]);
-    if (!para.length) para.push(lines[i++]);
-    out.push(`<p>${inline(para.join(" "))}</p>`);
   }
   return out.join("\n");
 }
 
-// Parse a lesson into parts and blocks.
+/** Questions in the "? - * >" format; "@ lesson-id" says where to read more. */
+export function parseQuestions(src) {
+  const all = [];
+  for (const line of linesOf(src)) {
+    const [, mark, text] = line.match(/^\s*([?*>@-])\s+(.*)$/) || [];
+    const last = all.at(-1);
+    if (mark === "?") all.push({ q: text, options: [], why: "" });
+    else if (!last || !mark) continue;
+    else if (mark === ">") last.why = `${last.why} ${text}`.trim();
+    else if (mark === "@") last.lesson = text.trim();
+    else last.options.push({ text, correct: mark === "*" });
+  }
+  return all;
+}
+
+const BLOCKS = {
+  reveal: (arg, body) => ({ title: arg || "More", text: body }),
+  predict: (arg, body) => ({ q: arg, answer: body.replace(/^---\n/, "") }),
+  explain: (arg, body) => ({ prompt: arg, model: body.replace(/^---\n/, "") }),
+  check: (arg, body) => parseQuestions(body)[0],
+  cards: (arg, body) => ({ cards: body.split("\n").map((l) => l.split("::").map((x) => x.trim())).filter((p) => p.length === 2).map(([q, a]) => ({ q, a })) }),
+  dax: (arg, body) => ({ code: body, by: "", filter: "", ...Object.fromEntries([...arg.matchAll(/(\w+)=(\S+)/g)].map((m) => [m[1], m[2]])) }),
+};
+/** A text as parts: [{ title, blocks: [{ type, ... }] }]. */
 export function parseLesson(src) {
-  const lines = String(src || "").replace(/\r\n/g, "\n").split("\n");
-  const parts = [{ title: "", blocks: [] }];
-  let buf = [];
-  const flush = () => {
-    const text = buf.join("\n").trim();
-    if (text) parts[parts.length - 1].blocks.push({ type: "md", text });
-    buf = [];
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const open = line.match(/^:::(\w+)\s*(.*)$/);
-    if (open && open[1]) {
+  const parts = [{ title: "", blocks: [] }], lines = linesOf(src);
+  let text = [];
+  const flush = () => { const t = text.join("\n").trim(); if (t) parts.at(-1).blocks.push({ type: "md", text: t }); text = []; };
+  while (lines.length) {
+    const line = lines.shift(), open = line.match(/^:::(\w+)\s*(.*)$/), h = line.match(/^##\s+(.*)$/);
+    if (open) {
       flush();
-      const body = [];
-      i++;
-      while (i < lines.length && lines[i].trim() !== ":::") body.push(lines[i++]);
-      parts[parts.length - 1].blocks.push(makeBlock(open[1], open[2].trim(), body.join("\n")));
-      continue;
-    }
-    const h = line.match(/^##\s+(.*)$/);
-    if (h) {
-      flush();
-      parts.push({ title: h[1].trim(), blocks: [] });
-      continue;
-    }
-    buf.push(line);
+      const body = lines.splice(0, lines.findIndex((l) => l.trim() === ":::") + 1 || lines.length).filter((l) => l.trim() !== ":::").join("\n").trim();
+      parts.at(-1).blocks.push({ type: open[1], ...(BLOCKS[open[1]]?.(open[2].trim(), body) || { text: body }) });
+    } else if (h) { flush(); parts.push({ title: h[1].trim(), blocks: [] }); } else text.push(line);
   }
   flush();
   return parts.filter((p) => p.blocks.length || p.title);
 }
+export const cardsOf = (parts) => parts.flatMap((p) => p.blocks).flatMap((b) => b.cards || []);
 
-function splitAnswer(body) {
-  const k = body.split("\n").findIndex((l) => l.trim() === "---");
-  if (k < 0) return [body.trim(), ""];
-  const ls = body.split("\n");
-  return [ls.slice(0, k).join("\n").trim(), ls.slice(k + 1).join("\n").trim()];
-}
-
-function makeBlock(type, arg, body) {
-  switch (type) {
-    case "hook": case "analogy": case "key": case "mistake":
-      return { type, text: body.trim() };
-    case "reveal":
-      return { type, title: arg || "More", text: body.trim() };
-    case "predict": {
-      const [q, a] = splitAnswer(body);
-      return { type, q: arg || q, answer: arg ? splitAnswer(body)[1] || body.trim() : a };
-    }
-    case "explain": {
-      const [p, a] = splitAnswer(body);
-      return { type, prompt: arg || p, model: a };
-    }
-    case "check": {
-      const b = { type, q: "", options: [], why: "" };
-      for (const l of body.split("\n")) {
-        const m = l.match(/^\s*([?\-*>])\s?(.*)$/);
-        if (!m) continue;
-        if (m[1] === "?") b.q = m[2];
-        else if (m[1] === "-") b.options.push({ text: m[2], correct: false });
-        else if (m[1] === "*") b.options.push({ text: m[2], correct: true });
-        else b.why += (b.why ? " " : "") + m[2];
-      }
-      return b;
-    }
-    case "cards":
-      return {
-        type,
-        cards: body.split("\n").map((l) => l.split("::")).filter((p) => p.length === 2).map(([q, a]) => ({ q: q.trim(), a: a.trim() })),
-      };
-    case "dax": {
-      const opts = {};
-      for (const m of arg.matchAll(/(\w+)=(\S+)/g)) opts[m[1]] = m[2];
-      return { type, by: opts.by || "", filter: opts.filter || "", code: body.trim() };
-    }
-    default:
-      return { type: "md", text: body };
+/** A lab brief: { intro, example, steps, hints: [] }. The mission, steps and "done when" sections stay together. */
+export function parseBrief(src) {
+  const [intro, ...sections] = `\n${linesOf(src).join("\n")}`.split(/\n##\s+/);
+  const out = { intro: intro.trim(), example: "", steps: "", hints: [] };
+  for (const s of sections) {
+    const [title, ...rest] = s.split("\n"), body = rest.join("\n").trim();
+    if (/^real example$/i.test(title.trim())) out.example = body;
+    else if (/^hints$/i.test(title.trim())) out.hints = body.split("\n").filter((l) => LIST.ul.test(l)).map((l) => l.replace(LIST.ul, ""));
+    else out.steps += `\n\n## ${title.trim()}\n\n${body}`;
   }
+  return { ...out, steps: out.steps.trim() };
 }
 
-// Stable id for a flashcard or check, so progress survives edits elsewhere in the lesson.
+/** Stable id of a flashcard or a check, so saved progress survives edits elsewhere in the lesson. */
 export function hashId(s) {
   let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return (h >>> 0).toString(36);
-}
-
-// Parse a lab brief into { intro, example, rest, hints[] }.
-export function parseBrief(src) {
-  const sections = { intro: [], example: [], rest: [], hints: [] };
-  let cur = "intro";
-  let restText = [];
-  for (const line of String(src || "").replace(/\r\n/g, "\n").split("\n")) {
-    const h = line.match(/^##\s+(.*)$/);
-    if (h) {
-      const t = h[1].trim().toLowerCase();
-      if (t === "real example") { cur = "example"; continue; }
-      if (t === "hints") { cur = "hints"; continue; }
-      cur = "rest";
-      restText.push(line);
-      continue;
-    }
-    if (cur === "rest") restText.push(line);
-    else if (cur === "hints") { const m = line.match(/^\s*-\s+(.*)$/); if (m) sections.hints.push(m[1]); }
-    else sections[cur].push(line);
-  }
-  return { intro: sections.intro.join("\n").trim(), example: sections.example.join("\n").trim(), rest: restText.join("\n").trim(), hints: sections.hints };
 }
