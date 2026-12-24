@@ -11,7 +11,6 @@ In the **Model view**, drag Product[ProductKey] onto Sales[ProductKey]. Power BI
 - **Active**: only one active path may exist between two tables. Extra relationships are inactive (dashed) and used only on demand with USERELATIONSHIP in DAX.
 
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Products Sold = DISTINCTCOUNT(Sales[ProductKey])
 Products in Catalogue = COUNTROWS(Product)
@@ -56,7 +55,7 @@ Leaving **Autodetect** relationships unchecked. Power BI guesses relationships f
 :::
 
 :::reveal Role-playing dimensions: order date and ship date
-If Sales had OrderDate and ShipDate, both could relate to 'Date'[Date], but only one relationship can be active. Keep OrderDate active and use `CALCULATE([Total Sales], USERELATIONSHIP(Sales[ShipDate], 'Date'[Date]))` for ship-date measures, or load a second copy of the date table named "Ship Date".
+Sales has two dates, OrderDate and ShipDate. Both can relate to 'Date'[Date], but only one of the two relationships can be active. The last lesson of this track is about this case.
 :::
 
 ## Lock it in

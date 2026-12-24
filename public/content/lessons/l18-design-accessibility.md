@@ -11,7 +11,7 @@ A report that is correct but cluttered gets opened once. A report that is clear 
 
 ## Clarity
 
-- Titles that state the point: "Sales grew 18% in 2026" beats "Sales by Year".
+- Titles that state the point: "Sales grew 8% in 2026" beats "Sales by Year". A measure can write the title, so it stays true after a refresh (Format → Title → **fx**).
 - Remove what does not inform: gridlines, borders, axis titles that repeat the title, decimals on large numbers.
 - Format numbers: thousands separators, "K" units, percentages with 1 decimal.
 - **Consistent colour meaning**: if "Bikes" is blue on one page, it is blue everywhere.
@@ -38,15 +38,20 @@ Power BI reports can be used with a keyboard and screen readers when you design 
 Every visual needs a title, alt text and a logical tab position. If colour is the only way to tell two series apart, the visual is not accessible.
 :::
 
-## Built-in analysis features
+## Before you publish
 
-You don't need DAX for everything:
+- **Mobile layout** (View → Mobile layout): arrange the visuals a phone user needs in one column. The desktop page stays as it is.
+- **Export**: in the report settings, choose whether readers may export summarized data, underlying data or nothing.
+- **Personalize visuals**: when you allow it, readers can change a chart type or a field for themselves without editing the report.
+- **Page refresh**: a page on DirectQuery data can refresh itself every few seconds or minutes. Imported data only changes when the model refreshes.
 
-- **Analytics pane**: trend line, average line, forecast on line charts.
-- **Q&A**: users type questions in natural language and get a visual.
-- **Key influencers** and **Decomposition tree** visuals: find what drives a measure and break it down step by step.
-- **Anomaly detection** on line charts flags unexpected points.
-- **Copilot** (where your organisation's licence and tenant settings enable it) can suggest pages, summarise visuals and draft DAX; always check what it produces.
+:::check
+? Drivers open the delivery report on their phones and must zoom into a wide page. What do you do?
+- Publish a second report with tiny pages
+* Create a mobile layout of the page
+- Ask them to turn the phone sideways
+> The mobile layout is a second arrangement of the same page, with the same visuals and data. Phones open it automatically.
+:::
 
 :::predict The owner says "the colours are pretty but I can't tell this year from last year when printed in black and white". What do you change?
 ---
@@ -61,11 +66,12 @@ Using the report canvas as a spreadsheet: a 20-column table filling the page. Sh
 
 :::cards
 Where do the most important visuals go? :: Top left: headline cards first, then the main trend.
-What makes a good visual title? :: It states the point ("Sales grew 18%"), not just the fields.
+What makes a good visual title? :: It states the point ("Sales grew 8%"), not just the fields.
 Where do you set alt text? :: Format pane → General → Alt text.
 How do you set keyboard tab order? :: View → Selection pane → Tab order.
 Minimum contrast for text? :: 4.5:1 against the background.
-Name three no-DAX analysis features. :: Analytics pane (trend, forecast), Q&A, Key influencers, Decomposition tree, anomaly detection.
+Name three no-DAX analysis features. :: Analytics pane (trend, forecast), anomaly detection, Key influencers, Decomposition tree, groups and clusters.
+How do you adapt a page to phones? :: View → Mobile layout: a one-column arrangement of the same visuals.
 :::
 
 :::explain Review this page in your head: 6 slicers, 3 pie charts with 10 slices each, no titles, rainbow colours. List the first four changes you would make.

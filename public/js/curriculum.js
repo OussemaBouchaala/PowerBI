@@ -37,7 +37,7 @@ export const TRACKS = [
     ["l17-interactions-drill", "Slicers, filters, drill and interactions", 25],
     ["l25-visual-calculations", "Visual calculations", 20],
     ["l26-find-patterns", "Find patterns: groups, forecasts and AI visuals", 25],
-    ["l18-design-accessibility", "Report design, accessibility and analysis features", 20],
+    ["l18-design-accessibility", "Report design and accessibility", 20],
   ]),
   track("manage", "Deploy, share and secure", "Manage and secure Power BI", "Workspaces, apps, refresh, access and row-level security in the Power BI service.", [
     ["l19-publish-share-refresh", "Publish, share and refresh", 25],

@@ -1,5 +1,5 @@
 :::hook
-Velo Tunis sells bikes, helmets and jerseys in five cities. Every Monday the owner gets three Excel files by email, copies them into one sheet, fixes the city names by hand, and builds the same pivot table again. It takes two hours, and nobody trusts the numbers. **Power BI** turns those two hours into a report that refreshes itself. This course teaches you to build it, step by step, on Velo Tunis's real-looking data.
+Velo Tunis sells bikes, helmets and jerseys in five cities. Every Monday the owner gets three Excel files by email, copies them into one sheet, fixes the city names by hand, and builds the same pivot table again. It takes two hours, and nobody trusts the numbers. **Power BI** turns those two hours into a report that refreshes itself. This course teaches you to build it, step by step, on the data of Velo Tunis, a made-up shop chain.
 :::
 
 ## The four jobs Power BI does
@@ -32,7 +32,7 @@ Think of a restaurant. Power Query is the kitchen prep (washing, cutting, portio
 | **Power BI Mobile** | Apps that show published reports on a phone. |
 | **On-premises data gateway** | A small service that lets the cloud refresh data that lives on your own network. |
 
-Desktop has three views on the left edge: **Report** (pages and visuals), **Table** (the loaded data) and **Model** (tables and relationships). Power Query opens in its own window from **Home → Transform data**.
+Desktop has five views on its left edge. You will live in the first three: **Report** (pages and visuals), **Table** (the loaded data) and **Model** (tables and relationships). The other two are for checking and scripting: **DAX query view** runs DAX queries, and **TMDL view** shows the model as text. Power Query opens in its own window from **Home → Transform data**.
 
 :::key
 Desktop is where you **build**; the service is where people **consume**. A report built in Desktop is a `.pbix` file (or a folder in the newer project format) until you publish it.
@@ -40,14 +40,15 @@ Desktop is where you **build**; the service is where people **consume**. A repor
 
 ## Meet the Velo Tunis model
 
-You will use the same small model all through the course. It has one table of events and three tables that describe them:
+You will use the same small model all through the course. Two tables hold what happened, and three describe it:
 
-- **Sales**: one row per order line: OrderID, OrderDate, CustomerKey, ProductKey, Quantity, UnitPrice, UnitCost.
+- **Sales**: one row per order line: OrderID, OrderDate, ShipDate, CustomerKey, ProductKey, Quantity, UnitPrice, UnitCost.
+- **Stock**: units in stock per product on the last day of each month: Date, ProductKey, Units.
 - **Product**: ProductKey, Product, Category (Bikes, Accessories, Clothing, Components), Color, ListPrice, StandardCost.
 - **Customer**: CustomerKey, Customer, City (Tunis, Sfax, Sousse, Bizerte, Nabeul), Segment (Retail, Business).
 - **Date**: one row per day of 2025 and 2026, with Year, Quarter, Month, MonthNum and YearMonth.
 
-The **sandbox** in this platform runs real DAX on this model in your browser. Press **Run** on the block below: it creates a calculated column and a measure, then shows the measure by product category, the way a matrix visual would.
+This platform runs real DAX on that model, in your browser. The block below creates a calculated column and a measure, then shows the measure by product category, the way a matrix visual would. Change something, press **Run**, and click a number to see where it comes from.
 
 :::dax by=Product[Category]
 Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
@@ -61,7 +62,7 @@ Total Sales = SUM(Sales[Amount])
 
 ## How this course works
 
-Each lesson is split into short parts. Read one, answer the questions, press **Continue**. After a lesson, its **labs** unlock: you practise in a Power Query editor, a model designer, the DAX sandbox or a visual builder, and a checker tells you exactly what is wrong. Flashcards from each lesson go into your **Review** deck, spaced out so you remember them. Each track ends with an exam-style quiz in the format of PL-300.
+Follow the roadmap from top to bottom. Each lesson is split into short parts: read one, answer the question, press **Continue**. After a lesson come its **labs**, where you practise in a small Power Query editor, a model designer, a DAX editor or a visual builder, and a checker tells you what is wrong. The flashcards of a finished lesson join your **Review** deck and come back just before you would forget them. Each track ends with an exam in the style of PL-300, and a full mock exam closes the course.
 
 :::mistake
 Jumping straight to DAX formulas. Most "DAX problems" are really data-preparation or modeling problems. Follow the order of the tracks, even if you are tempted to skip ahead.

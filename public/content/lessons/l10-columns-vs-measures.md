@@ -55,7 +55,6 @@ A measure is evaluated for a cell such as "Category = Bikes". Many Sales rows ar
 Build small measures and reuse them. A measure reference is written with brackets only: `[Total Sales]`.
 
 :::dax by=Customer[Segment]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Total Quantity = SUM(Sales[Quantity])
 Avg Price Paid = DIVIDE([Total Sales], [Total Quantity])
@@ -65,9 +64,15 @@ Avg Price Paid = DIVIDE([Total Sales], [Total Quantity])
 Writing `Total Sales = SUM(Sales[Amount])` and later `SUM(Sales[Amount])` again inside ten other measures. When the definition of "sales" changes (returns, discounts), you must fix eleven formulas. Write a base measure once and refer to it.
 :::
 
+:::reveal Calculated tables and quick measures
+A **calculated table** is a whole table written in DAX (Modeling → New table), like the date table of the previous track. It is stored and refreshed with the model, like a calculated column. **Quick measures** build common formulas for you (running total, difference from last year): pick a pattern, drag the fields, then read the DAX it wrote.
+:::
+
 :::reveal Implicit vs explicit measures
 Dragging a numeric column into a visual makes Power BI create an **implicit** measure (Sum of Amount). It works, but you cannot reuse it in other formulas and some features (like calculation groups) require **explicit** measures. Professionals write explicit measures and hide the raw numeric columns from report view.
 :::
+
+From the next lesson on, `Sales[Amount]`, `[Total Sales]`, `[Total Quantity]`, `[Total Cost]` and `[Orders]` are already in the model, so the examples stay short.
 
 ## Lock it in
 

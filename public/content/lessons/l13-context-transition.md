@@ -10,7 +10,6 @@
 A row context does **not** filter anything by itself. Inside FILTER(Customer, ...), while DAX is on Amira's row, `SUM(Sales[Amount])` still sums all Sales rows visible in the cell. It does not know you mean "Amira's sales".
 
 :::dax by=Customer[Segment]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Wrong Big Customers = COUNTROWS(FILTER(Customer, SUM(Sales[Amount]) > 20000))
 Right Big Customers = COUNTROWS(FILTER(Customer, [Total Sales] > 20000))
@@ -23,7 +22,6 @@ Right Big Customers = COUNTROWS(FILTER(Customer, [Total Sales] > 20000))
 And every **measure reference** is wrapped in an invisible CALCULATE. That is why `[Total Sales]` works where `SUM(Sales[Amount])` does not.
 
 :::dax by=Customer[Segment]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 With CALCULATE = COUNTROWS(FILTER(Customer, CALCULATE(SUM(Sales[Amount])) > 20000))
 :::
@@ -45,7 +43,6 @@ With CALCULATE = COUNTROWS(FILTER(Customer, CALCULATE(SUM(Sales[Amount])) > 2000
 The same idea powers per-entity calculations. "Average monthly sales" = the average, over months, of each month's sales:
 
 :::dax by=Date[Year]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Avg Monthly Sales = AVERAGEX(VALUES('Date'[YearMonth]), [Total Sales])
 Best Month = MAXX(VALUES('Date'[YearMonth]), [Total Sales])

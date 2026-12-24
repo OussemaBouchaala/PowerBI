@@ -16,7 +16,6 @@ You set all of this up in the modeling track. The functions below take the date 
 ## Year to date
 
 :::dax by=Date[Month] filter=Date[Year]:2026
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Sales YTD = TOTALYTD([Total Sales], 'Date'[Date])
 :::
@@ -40,7 +39,6 @@ If the financial year ends on June 30, pass the year-end date: TOTALYTD([Total S
 SAMEPERIODLASTYEAR shifts the visible dates back one year:
 
 :::dax by=Date[Month] filter=Date[Year]:2026
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Sales LY = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date]))
 YoY % = DIVIDE([Total Sales] - [Sales LY], [Sales LY])
@@ -57,11 +55,30 @@ Time intelligence = CALCULATE + a function that **returns a set of dates**. The 
 **Blank.** SAMEPERIODLASTYEAR keeps only shifted dates that exist in the date table. With no 2025 dates there is nothing to filter Sales on, and YoY % becomes blank too (DIVIDE by blank). The date table must cover every year you compare with.
 :::
 
-:::dax by=Date[Quarter] filter=Date[Year]:2026
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
+:::dax by=Date[Month] filter=Date[Year]:2026
 Total Sales = SUM(Sales[Amount])
-Prev Month Sales = CALCULATE([Total Sales], PREVIOUSMONTH('Date'[Date]))
-Sales LY = CALCULATE([Total Sales], DATEADD('Date'[Date], -1, YEAR))
+Sales PM = CALCULATE([Total Sales], DATEADD('Date'[Date], -1, MONTH))
+:::
+
+## Rolling periods
+
+Monthly sales jump up and down. A total of the **last three months** shows the direction. DATESINPERIOD returns a window that ends on a date and goes back a number of periods:
+
+:::dax by=Date[YearMonth]
+Total Sales = SUM(Sales[Amount])
+Sales last 3 months = CALCULATE([Total Sales], DATESINPERIOD('Date'[Date], MAX('Date'[Date]), -3, MONTH))
+:::
+
+:::check
+? On the row 2026-03, which months does "Sales last 3 months" add up?
+- December 2025, January and February 2026
+* January, February and March 2026
+- March, April and May 2026
+> MAX('Date'[Date]) is the last visible day, March 31. The window ends there and goes back three months.
+:::
+
+:::reveal Weeks and unusual calendars
+The classic functions know days, months, quarters and years, not weeks. For week-to-date or a 4-4-5 retail calendar, add the needed columns to the date table and filter on them, or try **calendar-based time intelligence**, which adds functions such as TOTALWTD. In December 2026 Microsoft still documents it as a preview, to be turned on in Desktop's options.
 :::
 
 :::mistake
@@ -76,6 +93,7 @@ TOTALYTD(expr, dates) equals? :: CALCULATE(expr, DATESYTD(dates)).
 Sales last year? :: CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date])).
 YoY %? :: DIVIDE([Total Sales] - [Sales LY], [Sales LY]).
 DATEADD units? :: DAY, MONTH, QUARTER, YEAR (negative numbers go back).
+Total of the last 3 months? :: CALCULATE([Total Sales], DATESINPERIOD('Date'[Date], MAX('Date'[Date]), -3, MONTH)).
 YTD with a June 30 fiscal year? :: TOTALYTD([Total Sales], 'Date'[Date], "06-30").
 :::
 

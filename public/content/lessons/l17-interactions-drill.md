@@ -18,6 +18,11 @@ A **slicer** is a visual whose only job is to filter: list, dropdown, tile butto
 > Filters travel from the one side to the many side. A slicer on the fact's date column only filters Sales.
 :::
 
+Try it: the page below has two slicers, and every bar and column is a filter too.
+
+:::report
+:::
+
 ## The Filters pane
 
 Three scopes:
@@ -50,6 +55,8 @@ By default, drillthrough passes the **drillthrough field** (the product) and, wi
 ## Bookmarks and buttons
 
 A **bookmark** saves the state of a page: filters, slicers, visible visuals, drill level. Buttons can apply a bookmark, navigate to a page, or drill through. Use them for guided stories, "reset filters" buttons, or toggling between a chart and a table.
+
+Two more tools help here. The **Selection pane** (View → Selection) shows, hides, groups and orders the visuals of a page, which is how a bookmark can swap a chart for a table. And the **page navigator** button draws one tab per page and keeps itself up to date.
 
 :::mistake
 Twenty slicers on one page. Each one adds cognitive load and queries. Keep two or three on the page; move the rest to the Filters pane, or to a slicer panel shown with a bookmark.

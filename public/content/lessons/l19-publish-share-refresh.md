@@ -18,8 +18,8 @@ A workspace is a shared container for content. Each member has a role:
 | Role | Can |
 |---|---|
 | **Admin** | everything, including managing members and deleting the workspace |
-| **Member** | publish, edit, share, add members (except admins), publish the app |
-| **Contributor** | publish and edit content, but not share or manage the app |
+| **Member** | publish, edit, share, add people up to Member, publish the app |
+| **Contributor** | publish and edit content, but not share it or give access |
 | **Viewer** | view content only |
 
 :::check
@@ -29,6 +29,8 @@ A workspace is a shared container for content. Each member has a role:
 * Contributor
 > Contributors create and edit content. Members can also share and add people; Admins can do everything.
 :::
+
+An Admin can let Contributors update the workspace app with one setting. Without it, the app belongs to Members and Admins.
 
 ## Sharing to many people: apps
 
@@ -40,13 +42,13 @@ Workspaces are for **building together**; apps are for **distributing** to consu
 
 ## Licences in one minute
 
-To share and consume content in the service, users generally need a **Power BI Pro** (or Premium Per User) licence, unless the workspace runs on a capacity (Power BI Premium or a Microsoft Fabric F64 or larger) where viewers can consume content with a free licence. Licensing changes over time, so check the current Microsoft documentation before buying.
+Everyone who shares or reads content needs a **Power BI Pro** or **Premium Per User** licence, with one exception: when the workspace runs on a large capacity (Microsoft Fabric F64 or bigger, or Power BI Premium), people with the Viewer role can read with a free licence. Prices and rules change, so check Microsoft's current licensing page before buying.
 
 ## Refresh
 
 Imported data is a snapshot. To keep it current:
 
-- **Scheduled refresh** on the semantic model's settings: up to 8 times a day with Pro (more on capacities).
+- **Scheduled refresh** on the semantic model's settings: up to 8 times a day with Pro, 48 with Premium Per User or a capacity.
 - **Data source credentials** must be entered in the service.
 - Cloud sources (SharePoint Online, Azure SQL) refresh directly. Sources on your own network (a file server, an on-premises SQL Server) need an **on-premises data gateway** installed on a machine that can reach them.
 - **Incremental refresh** refreshes only recent data (for example the last 30 days) of big tables.
@@ -56,12 +58,19 @@ Imported data is a snapshot. To keep it current:
 The service in the cloud cannot reach a file on a laptop. A gateway on that laptop would only work while it is switched on. The cleanest fix is to move the file to **SharePoint Online or OneDrive for work** and connect to it there: cloud-to-cloud refresh, no gateway.
 :::
 
-## Storage modes
+- **Failure emails**: ask Power BI to notify the owner. After several failures in a row the schedule is switched off.
 
-- **Import**: data copied into the model; fastest visuals, needs refresh.
-- **DirectQuery**: queries go to the source each time; always current, slower, some DAX limits.
-- **Composite**: a mix, per table.
-- **Direct Lake** (Microsoft Fabric): reads Delta tables in OneLake directly, close to Import speed without a copy.
+:::check
+? A 200-million-row sales table takes three hours to refresh, but only the last few days ever change. What helps most?
+- Refresh it more often
+- Move it to DirectQuery and hope the source is fast
+* Set up incremental refresh, so only recent days are reloaded
+> Incremental refresh splits the table by date and reloads only the recent partitions. It needs two date parameters, RangeStart and RangeEnd, that filter the table in Power Query.
+:::
+
+## Update safely
+
+Publishing again with the same name **replaces** the semantic model and the report in the workspace. Two habits avoid bad surprises: keep a separate test workspace, and use a **deployment pipeline** (Development → Test → Production) when your licence includes it.
 
 :::mistake
 Sharing a .pbix by email. Each copy is a fork: different refresh times, different fixes, and no security. Publish once and share the app or the report link.
