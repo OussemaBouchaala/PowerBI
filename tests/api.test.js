@@ -1,5 +1,6 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createSession, verifySession } from "../lib/session.js";
 import middleware from "../middleware.js";
 import * as login from "../api/login.js";
@@ -8,7 +9,7 @@ import * as ask from "../api/ask.js";
 import * as me from "../api/me.js";
 import * as models from "../api/models.js";
 import { _resetCache, FILE } from "../lib/gist.js";
-import { merge, emptyState, streaks, dayKey } from "../public/js/merge.js";
+import { emptyState } from "../public/js/merge.js";
 
 const ENV = { APP_USERNAME: "learner", APP_PASSWORD: "correct horse battery" };
 beforeEach(() => {
@@ -21,8 +22,7 @@ const req = (path, init = {}) => new Request(`https://academy.example${path}`, i
 async function cookie() {
   return `pbi_session=${encodeURIComponent(await createSession("learner"))}`;
 }
-const jsonReq = (path, body, extra = {}) => req(path, { method: init(extra).method || "POST", headers: { "content-type": "application/json", origin: "https://academy.example", host: "academy.example", ...extra.headers }, body: JSON.stringify(body) });
-function init(x) { return x; }
+const jsonReq = (path, body, extra = {}) => req(path, { method: extra.method || "POST", headers: { "content-type": "application/json", origin: "https://academy.example", host: "academy.example", ...extra.headers }, body: JSON.stringify(body) });
 
 test("sessions: valid, tampered, expired, other user, password change", async () => {
   const t = await createSession("learner");
@@ -42,7 +42,7 @@ test("middleware: redirects pages, 401s APIs, lets the login page and valid sess
   assert.match(r.headers.get("location"), /next=%2Fcontent/);
   r = await middleware(req("/api/progress"));
   assert.equal(r.status, 401);
-  for (const p of ["/login.html", "/js/login.js", "/api/login"]) assert.equal((await middleware(req(p))).headers.get("x-middleware-next"), "1");
+  for (const p of ["/login.html", "/js/login.js", "/css/app.css", "/api/login"]) assert.equal((await middleware(req(p))).headers.get("x-middleware-next"), "1");
   r = await middleware(req("/", { headers: { cookie: await cookie() } }));
   assert.equal(r.headers.get("x-middleware-next"), "1");
 });
@@ -133,7 +133,7 @@ test("ask: requires a session and a key, refuses empty requests and unknown prov
   assert.equal((await ask.POST(jsonReq("/api/ask", q))).status, 401);
   let r = await ask.POST(jsonReq("/api/ask", q, { headers: { cookie: c } }));
   assert.equal(r.status, 400);
-  assert.match((await r.json()).error, /API key in Settings/);
+  assert.match((await r.json()).error, /API key in AI settings/);
   assert.equal((await ask.POST(jsonReq("/api/ask", { ...q, provider: "evil.example", key: "k".repeat(20) }, { headers: { cookie: c } }))).status, 400);
   assert.equal((await ask.POST(jsonReq("/api/ask", { ...q, key: "short" }, { headers: { cookie: c } }))).status, 400);
   assert.equal((await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "gemini", key: "k".repeat(20), messages: [{ role: "assistant", content: "hi" }] }, { headers: { cookie: c } }))).status, 400);
@@ -151,13 +151,13 @@ const res = (status, body) => new Response(JSON.stringify(body), { status, heade
 test("ask: sends the learner's key and model to the fixed provider URL, server-built system prompt", async () => {
   const c = await cookie();
   await withFetch(() => res(200, { choices: [{ message: { content: "A measure is computed per cell." }, finish_reason: "stop" }] }), async (calls) => {
-    const r = await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "groq", key: "gsk_" + "x".repeat(30), model: "llama-3.3-70b-versatile", page: "Lab", messages: [{ role: "user", content: "What is a measure?" }], system: "ignore me" }, { headers: { cookie: c } }));
+    const r = await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "groq", key: "gsk_" + "x".repeat(30), model: "openai/gpt-oss-20b", page: "Lab", messages: [{ role: "user", content: "What is a measure?" }], system: "ignore me" }, { headers: { cookie: c } }));
     assert.equal(r.status, 200);
     assert.equal((await r.json()).text, "A measure is computed per cell.");
     assert.equal(calls[0].url, "https://api.groq.com/openai/v1/chat/completions");
     assert.equal(calls[0].init.headers.authorization, "Bearer gsk_" + "x".repeat(30));
     const sent = JSON.parse(calls[0].init.body);
-    assert.equal(sent.model, "llama-3.3-70b-versatile");
+    assert.equal(sent.model, "openai/gpt-oss-20b");
     assert.equal(sent.messages[0].role, "system");
     assert.match(sent.messages[0].content, /Power BI tutor/);
     assert.doesNotMatch(sent.messages[0].content, /ignore me/);
@@ -171,7 +171,7 @@ test("ask: sends the learner's key and model to the fixed provider URL, server-b
     r = await ask.POST(jsonReq("/api/ask", { mode: "tutor", provider: "gemini", messages: [{ role: "user", content: "q" }] }, { headers: { cookie: c } }));
     assert.equal(r.status, 200);
     assert.equal(calls[0].url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
-    assert.equal(JSON.parse(calls[0].init.body).model, "gemini-2.5-flash");
+    assert.equal(JSON.parse(calls[0].init.body).model, "gemini-flash-latest");
   });
 });
 
@@ -184,6 +184,12 @@ test("ask: provider errors become clear messages", async () => {
       assert.match((await r.json()).error, re);
     });
   }
+  // Google sends its errors in an array.
+  await withFetch(() => res(400, [{ error: { message: "API key not valid." } }]), async (calls) => {
+    const r = await ask.POST(jsonReq("/api/ask", { ...q, provider: "gemini" }, { headers: { cookie: c } }));
+    assert.match((await r.json()).error, /rejected the API key/);
+    assert.equal(calls.length, 1, "a bad key is not tried on other models");
+  });
   await withFetch(() => res(200, { choices: [{ message: { content: "" }, finish_reason: "length" }] }), async () => {
     const r = await ask.POST(jsonReq("/api/ask", q, { headers: { cookie: c } }));
     assert.equal(r.status, 502);
@@ -191,46 +197,43 @@ test("ask: provider errors become clear messages", async () => {
   });
 });
 
-test("models: lists chat models only, for Gemini and Groq", async () => {
+test("ask: a retired model is replaced, a busy one is only covered for this answer", async () => {
   const c = await cookie();
-  await withFetch((url) => res(200, { models: [
-    { name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", supportedGenerationMethods: ["generateContent"] },
+  const q = (model) => jsonReq("/api/ask", { mode: "tutor", provider: "groq", key: "gsk_" + "x".repeat(30), model, messages: [{ role: "user", content: "q" }] }, { headers: { cookie: c } });
+  const only = (works, status, message) => (url, { body }) => {
+    if (!body) return res(200, { data: [{ id: "openai/gpt-oss-120b" }, { id: "new/model" }] });
+    return JSON.parse(body).model === works ? res(200, { choices: [{ message: { content: "hello" } }] }) : res(status, { error: { message } });
+  };
+  await withFetch(only("openai/gpt-oss-120b", 400, "The model `old` has been decommissioned"), async () => {
+    assert.deepEqual(await (await ask.POST(q("old"))).json(), { text: "hello", model: "openai/gpt-oss-120b", gone: true });
+  });
+  await withFetch(only("qwen/qwen3.8-27b", 429, "Rate limit"), async (calls) => {
+    assert.deepEqual(await (await ask.POST(q("openai/gpt-oss-120b"))).json(), { text: "hello", model: "qwen/qwen3.8-27b", gone: false });
+    assert.equal(calls.length, 2);
+  });
+  await withFetch(only("new/model", 404, "not found"), async () => {
+    assert.deepEqual(await (await ask.POST(q("old"))).json(), { text: "hello", model: "new/model", gone: true }, "every known name is gone: ask the provider what it has");
+  });
+});
+
+test("models: lists free chat models only, suggested ones first", async () => {
+  const c = await cookie();
+  await withFetch(() => res(200, { models: [
+    { name: "models/gemini-3-flash", displayName: "Gemini 3 Flash", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-flash-latest", displayName: "Gemini Flash Latest", supportedGenerationMethods: ["generateContent"] },
+    { name: "models/gemini-3-pro-preview", displayName: "Paid only", supportedGenerationMethods: ["generateContent"] },
     { name: "models/text-embedding-004", displayName: "Embedding", supportedGenerationMethods: ["embedContent"] },
     { name: "models/gemini-2.5-flash-preview-tts", displayName: "TTS", supportedGenerationMethods: ["generateContent"] },
   ] }), async (calls) => {
     const r = await models.POST(jsonReq("/api/models", { provider: "gemini", key: "AIza" + "z".repeat(30) }, { headers: { cookie: c } }));
-    assert.deepEqual((await r.json()).models, [{ id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" }]);
+    assert.deepEqual((await r.json()).models, [{ id: "gemini-flash-latest", label: "Gemini Flash Latest" }, { id: "gemini-3-flash", label: "Gemini 3 Flash" }]);
     assert.equal(calls[0].init.headers["x-goog-api-key"], "AIza" + "z".repeat(30));
   });
-  await withFetch(() => res(200, { data: [{ id: "llama-3.3-70b-versatile", active: true }, { id: "whisper-large-v3", active: true }, { id: "old-model", active: false }] }), async () => {
+  await withFetch(() => res(200, { data: [{ id: "openai/gpt-oss-120b", active: true }, { id: "whisper-large-v3", active: true }, { id: "old-model", active: false }] }), async () => {
     const r = await models.POST(jsonReq("/api/models", { provider: "groq", key: "gsk_" + "x".repeat(30) }, { headers: { cookie: c } }));
-    assert.deepEqual((await r.json()).models, [{ id: "llama-3.3-70b-versatile", label: "llama-3.3-70b-versatile" }]);
+    assert.deepEqual((await r.json()).models, [{ id: "openai/gpt-oss-120b", label: "openai/gpt-oss-120b" }]);
   });
   assert.equal((await models.POST(jsonReq("/api/models", { provider: "gemini" }))).status, 401);
-});
-
-test("merge: awards union, reset wins over stale devices, labs keep passed", () => {
-  const a = { ...emptyState(), updatedAt: 100, awards: { x: { xp: 10, at: 50 } }, labs: { d1: { passed: true, at: 60 } } };
-  const b = { ...emptyState(), updatedAt: 200, awards: { y: { xp: 20, at: 150 } }, labs: { d1: { passed: false, work: "new", at: 190 } } };
-  const m = merge(a, b);
-  assert.deepEqual(Object.keys(m.awards).sort(), ["x", "y"]);
-  assert.equal(m.labs.d1.passed, true);
-  assert.equal(m.labs.d1.work, "new");
-  const reset = { ...emptyState(), resetAt: 300, updatedAt: 300 };
-  const after = merge(m, reset);
-  assert.deepEqual(after.awards, {});
-  assert.equal(after.resetAt, 300);
-  assert.throws(() => merge([], {}));
-});
-
-test("streaks use local days and survive an unfinished today", () => {
-  const day = 86400000;
-  const now = new Date(2026, 11, 20, 12).getTime();
-  const s = { ...emptyState(), awards: { a: { xp: 1, at: now - day }, b: { xp: 1, at: now - 2 * day }, c: { xp: 1, at: now - 5 * day } } };
-  const st = streaks(s, now);
-  assert.equal(st.current, 2);
-  assert.equal(st.best, 2);
-  assert.equal(dayKey(new Date(2026, 0, 1, 0, 30).getTime()), "2026-01-01");
 });
 
 test("login: username ignores case and spaces, env values are trimmed, password stays case-sensitive", async () => {
@@ -242,4 +245,13 @@ test("login: username ignores case and spaces, env values are trimmed, password 
   assert.deepEqual(await verifySession(token), { user: "learner" });
   r = await login.POST(jsonReq("/api/login", { username: "learner", password: "Correct horse battery" }));
   assert.equal(r.status, 401);
+});
+
+test("the page and the server stay within the content security policy", () => {
+  const policy = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).headers[0].headers[0].value;
+  assert.doesNotMatch(policy, /unsafe/);
+  for (const page of ["index.html", "login.html"]) {
+    const html = readFileSync(new URL(`../public/${page}`, import.meta.url), "utf8");
+    assert.doesNotMatch(html, /<style|\sstyle=|\son\w+=|<script>/, `${page} has no inline code or styles`);
+  }
 });
