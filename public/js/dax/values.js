@@ -71,3 +71,11 @@ export function format(v, f) {
   const digits = m[3]?.length ?? 0;
   return (toNum(v) * (m[4] ? 100 : 1)).toLocaleString("en-US", { useGrouping: Boolean(m[1]), minimumFractionDigits: digits, maximumFractionDigits: digits }) + (m[4] || "");
 }
+
+/** A value as the reader sees it. */
+export function show(v) {
+  if (isBlank(v)) return "(blank)";
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  if (typeof v !== "number") return String(v);
+  return Number.isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 }) : Number.isNaN(v) ? "NaN" : "Infinity";
+}

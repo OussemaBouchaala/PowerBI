@@ -3,18 +3,12 @@
 
 import { build, readRef, readFilters } from "./dax/engine.js";
 import { DaxError } from "./dax/parse.js";
-import { isBlank } from "./dax/values.js";
+import { isBlank, show } from "./dax/values.js";
 import { runQuery, sourceTable, differences, STEPS } from "./pq/query.js";
 
 const pass = (name, message = "") => ({ name, ok: true, message });
 const fail = (name, message) => ({ name, ok: false, message });
 
-export function show(v) {
-  if (isBlank(v)) return "(blank)";
-  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
-  if (typeof v !== "number") return String(v);
-  return Number.isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) < 1 ? 4 : 2 }) : Number.isNaN(v) ? "NaN" : "Infinity";
-}
 const close = (a, b) => {
   if (isBlank(a) || isBlank(b)) return isBlank(a) && isBlank(b);
   if (typeof a === "number" && typeof b === "number") return Object.is(a, b) || Math.abs(a - b) <= 0.005 + Math.abs(b) * 1e-9;

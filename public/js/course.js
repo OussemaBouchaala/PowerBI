@@ -9,10 +9,10 @@ const DAY = 86_400_000;
 const DONE = { lesson: (s, id) => s.lessons[id]?.done, lab: (s, id) => s.labs[id]?.passed, exam: (s, id) => s.exams[id]?.passed };
 export const isDone = (state, step) => Boolean(DONE[step.kind](state, step.id));
 
-/** The first step left after the furthest one done, then anything that was skipped. */
-export function nextStep(state) {
-  const furthest = COURSE.findLastIndex((s) => isDone(state, s));
-  return [...COURSE.slice(furthest + 1), ...COURSE].find((s) => !isDone(state, s)) || null;
+/** The first step left after the given one (by default the furthest one done), then anything that was skipped. */
+export function nextStep(state, id) {
+  const from = id ? COURSE.findIndex((s) => s.id === id) : COURSE.findLastIndex((s) => isDone(state, s));
+  return [...COURSE.slice(from + 1), ...COURSE].find((s) => !isDone(state, s) && s.id !== id) || null;
 }
 export function progressOf(state, steps = COURSE) {
   const left = steps.filter((s) => !isDone(state, s));
