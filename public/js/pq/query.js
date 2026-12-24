@@ -63,9 +63,9 @@ export function convert(v, type) {
   if (type === "text") return String(v);
   if (!s) return null;
   if (type === "date") {
-    const [, y, m, d] = s.match(/^(\d{4})-(\d\d?)-(\d\d?)$/) || (s.match(/^(\d\d?)\/(\d\d?)\/(\d{4})$/) || []).toReversed().toSpliced(3, 0).reduce((a, x) => (a.push(x), a), [null]);
-    const date = y && iso(+y, +m, +d);
-    return date && +parts(date)[2] === +d ? date : { error: `DataFormat.Error: We couldn't parse the input provided as a Date value. Details: ${s}` };
+    const ymd = s.match(/^(\d{4})-(\d\d?)-(\d\d?)$/)?.slice(1) || s.match(/^(\d\d?)\/(\d\d?)\/(\d{4})$/)?.slice(1).reverse();
+    const date = ymd && iso(...ymd.map(Number));
+    return date && parts(date)[2] === Number(ymd[2]) ? date : { error: `DataFormat.Error: We couldn't parse the input provided as a Date value. Details: ${s}` };
   }
   const n = Number(s.replace(/\s/g, "").replace(/,(?=\d+$)/, "."));
   if (isNaN(n)) return { error: `DataFormat.Error: We couldn't convert to Number. Details: ${s}` };
@@ -138,7 +138,7 @@ export const STEPS = {
       const head = splitNames(p, Math.max(...cells.map((c) => c.length)));
       return table(t.columns.toSpliced(i, 1, ...head), t.types, t.rows.map((r, k) => r.toSpliced(i, 1, ...head.map((_, n) => cells[k][n] ?? null))));
     },
-    (t, p, before, after) => `Table.SplitColumn(${t}, ${lit(p.col)}, Splitter.SplitTextByDelimiter(${lit(p.delimiter)}, QuoteStyle.Csv), ${lits(after.columns.slice(before.columns.indexOf(p.col), before.columns.indexOf(p.col) + 1 + after.columns.length - before.columns.length))})`),
+    (t, p, before, after) => `Table.SplitColumn(${t}, ${lit(p.col)}, Splitter.SplitTextByDelimiter(${lit(p.delimiter)}, QuoteStyle.Csv), ${lits(after.columns.filter((c) => c === p.col || !before.columns.includes(c)))})`),
   addColumn: step("Columns", "Add custom column", "Added Custom", [["name", "text", "New column name"], ["expr", "text", "M formula, e.g. [Quantity] * [Price]"]],
     (t, p) => {
       const ast = parseM(p.expr || "");

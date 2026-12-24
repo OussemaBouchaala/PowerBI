@@ -7,7 +7,7 @@
 // A filter is { cols: [{ table, col }], rows: [[value, ...]] }. The pseudo-column "#" is a row's position: a filter
 // made from a whole table (FILTER(Product, ...)) is a filter on "#" of every table it can see.
 
-import { DaxError, parse, readDefinition } from "./parse.js";
+import { DaxError, parse, readDefinition, splitDefinitions } from "./parse.js";
 import { BLANK, isBlank, isDate, toNum, toBool, toStr, compare, addDays, daysBetween } from "./values.js";
 import { FUNCTIONS } from "./functions.js";
 
@@ -19,6 +19,22 @@ const distinctRows = (rows) => [...new Map(rows.map((r) => [keyOf(r), r])).value
 
 export const colFilter = (table, col, ...values) => ({ cols: [{ table, col }], rows: values.map((v) => [v]) });
 export const isTable = (v) => Boolean(v && v.rows);
+
+/** "Date[Year]" -> { table, col } */
+export const readRef = (s) => { const [, table, col] = s.match(/^'?([^'[]+)'?\[([^\]]+)\]/); return { table, col }; };
+/** "Date[Year]:2026;Customer[City]:Sfax" -> filters */
+export const readFilters = (s) => (s ? s.split(";") : []).map((f) => {
+  const { table, col } = readRef(f), v = f.slice(f.indexOf("]:") + 2);
+  return colFilter(table, col, /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v);
+});
+
+/** A model plus `code`. The definitions of `base` come first; one the code defines again is left out. */
+export function build(model, code, base = "") {
+  const id = (text) => { try { const d = readDefinition(text); return `${d.table}[${d.name}]`.toLowerCase(); } catch { return null; } };
+  const texts = splitDefinitions(code), own = new Set(texts.map(id)), engine = new Engine(model);
+  engine.define(splitDefinitions(base).filter((text) => !own.has(id(text))));
+  return { engine, ...engine.define(texts) };
+}
 
 // The filters left once the columns matching `hit` are taken out of each of them.
 const without = (filters, hit) => filters.flatMap((f) => {

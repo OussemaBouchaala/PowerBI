@@ -91,6 +91,13 @@ export function buildModel() {
   };
 }
 
+/** Definitions that already exist in the lessons and the sandbox. */
+export const BASE = `Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
+Total Sales = SUM(Sales[Amount])
+Total Quantity = SUM(Sales[Quantity])
+Total Cost = SUMX(Sales, Sales[Quantity] * Sales[UnitCost])
+Orders = DISTINCTCOUNT(Sales[OrderID])`;
+
 let shared;
 /** The one read-only model the browser uses. */
 export const getModel = () => (shared ??= buildModel());
