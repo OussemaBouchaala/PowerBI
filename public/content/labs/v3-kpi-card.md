@@ -1,7 +1,7 @@
-**Topic:** one headline number.
+Choose a visual for a single number.
 
 ## Real example
-"What is our margin this year?" → a card showing [Margin %], with a year slicer on the page.
+"What is our margin this year?" A good answer: a card showing [Margin %], with a year slicer on the page.
 
 ## Your mission
 Show the total number of orders as a headline.

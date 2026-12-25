@@ -1,12 +1,11 @@
-**Topic:** DISTINCTCOUNT, and averages "per what".
+Count orders, not lines, and average per order.
 
 ## Real example
 Average spend per customer:
 
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Buying Customers = DISTINCTCOUNT(Sales[CustomerKey])
-Spend per Customer = DIVIDE(SUM(Sales[Amount]), DISTINCTCOUNT(Sales[CustomerKey]))
+Spend per Customer = DIVIDE([Total Sales], [Buying Customers])
 :::
 
 ## Your mission

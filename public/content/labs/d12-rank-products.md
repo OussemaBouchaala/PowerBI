@@ -1,10 +1,9 @@
-**Topic:** RANKX over ALL values.
+Rank each product against all the others.
 
 ## Real example
 Rank of each city:
 
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 City Rank = RANKX(ALL(Customer[City]), [Total Sales])
 :::
@@ -13,10 +12,11 @@ City Rank = RANKX(ALL(Customer[City]), [Total Sales])
 Write **Product Rank**: 1 for the best-selling product.
 
 ## Steps
-1. RANKX over ALL(Product[Product]) with [Total Sales].
+1. Rank over every product, not only the one on the row.
+2. Order them by [Total Sales], highest first (the default).
 
 ## Done when
 Right for every product, and still right when a city filter is applied (ranking within Tunis).
 
 ## Hints
-- With VALUES instead of ALL, every product ranks 1.
+- If every product ranks 1, the function only sees the product of the current row. ALL(Product[Product]) brings the others back.

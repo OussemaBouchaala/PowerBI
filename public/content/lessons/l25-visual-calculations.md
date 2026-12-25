@@ -43,11 +43,11 @@ Change = [Total Sales] - PREVIOUS ( [Total Sales] )
 Most of these take an **axis** (ROWS or COLUMNS) that says in which direction to move, and a **reset** that starts again at each year or category. The **fx** menu offers ready templates for the common ones.
 
 :::check
-? A matrix has months in rows and years in columns. Which formula gives the change from the month before?
-* [Total Sales] - PREVIOUS([Total Sales], ROWS)
-- [Total Sales] - PREVIOUS([Total Sales], COLUMNS)
-- [Total Sales] - FIRST([Total Sales])
-> ROWS moves down the months. COLUMNS would compare with the previous year, and FIRST with the first month.
+? A matrix has months in rows and years in columns. Which formula adds up the months inside each year?
+* RUNNINGSUM([Total Sales], ROWS)
+- RUNNINGSUM([Total Sales], COLUMNS)
+- MOVINGAVERAGE([Total Sales], 12)
+> ROWS moves down the months, one year at a time. COLUMNS would add 2025 and 2026 together for each month.
 :::
 
 ## The same result with a measure

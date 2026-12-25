@@ -1,4 +1,4 @@
-**Topic:** a calculated column computed once per row.
+Practise a calculated column: one result per row.
 
 ## Real example
 A list-price column per line, computed from the related product:

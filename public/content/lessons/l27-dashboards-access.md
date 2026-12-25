@@ -12,7 +12,7 @@ In daily speech they mean the same. In Power BI they do not:
 | Pages | many | one |
 | Data | one semantic model | tiles from many reports |
 | Slicers and filters | yes | no: a click opens the report behind the tile |
-| Data alerts | not on the page | on card, gauge and KPI tiles |
+| Data alerts | only through Fabric Activator | on card, gauge and KPI tiles |
 
 To build one, open a report in the service and choose **Pin visual**. Pinning a **live page** pins the whole page, and later changes to the report show up there.
 

@@ -1,10 +1,11 @@
-**Topic:** a CALCULATE filter on a fact column.
+Filter the fact table by one of its own columns.
 
 ## Real example
+Sales of lines with a unit price under 100 TND:
+
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
-Discounted Sales = CALCULATE([Total Sales], Sales[UnitPrice] < 100)
+Small Item Sales = CALCULATE([Total Sales], Sales[UnitPrice] < 100)
 :::
 
 ## Your mission

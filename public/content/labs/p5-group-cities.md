@@ -1,4 +1,4 @@
-**Topic:** Group By with a sum, after setting the type.
+Make one row per city, with its total.
 
 ## Real example
 Repairs | Mechanic | Hours. Group by Mechanic with Sum of Hours gives one row per mechanic. If Hours is still text, Group By fails: set the type first.

@@ -1,4 +1,4 @@
-**Topic:** turn a wide month-by-column sheet into a long table.
+Turn months that are columns into rows you can chart.
 
 ## Real example
 Store visits arrive as Store | Mon | Tue | Wed. Select Store, Unpivot Other Columns, rename Attribute to Day and Value to Visitors: now "Day" can go on an axis and next week's "Thu" column is included automatically.

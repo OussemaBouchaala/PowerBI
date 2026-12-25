@@ -1,7 +1,7 @@
-**Topic:** time on the axis.
+Choose a visual for a change over time.
 
 ## Real example
-"How did the number of orders move by quarter?" → a line or column chart, 'Date'[Quarter] on the axis, [Orders] as the value.
+"How did the number of orders move by quarter?" A good answer: a line or column chart, 'Date'[Quarter] on the axis, [Orders] as the value.
 
 ## Your mission
 Build the visual that answers the question, with the 2026 filter already applied.

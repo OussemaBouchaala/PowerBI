@@ -1,8 +1,9 @@
-**Topic:** CALCULATE with a boolean filter.
+Fix one filter inside a measure with CALCULATE.
 
 ## Real example
+Sales to business customers, whatever the segment on the row:
+
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Business Sales = CALCULATE([Total Sales], Customer[Segment] = "Business")
 :::

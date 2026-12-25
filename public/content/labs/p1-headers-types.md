@@ -1,4 +1,4 @@
-**Topic:** promote headers, then give every column the right type.
+Turn raw text into a table with names and types.
 
 ## Real example
 A store exports its stock list. The names arrived as the first data row and every column is text (type Any). Two steps fix it:
