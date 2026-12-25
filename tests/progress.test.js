@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyState, merge, normalize } from "../public/js/merge.js";
+import { emptyState, merge, normalize, restore } from "../public/js/merge.js";
 import { badges, cardId, dayKey, deckSize, dueCards, graded, isDone, levelOf, nextStep, progressOf, streaks, syncCards, totalXp, INTERVALS } from "../public/js/course.js";
 import { COURSE, LESSONS, MOCK, TRACKS } from "../public/js/curriculum.js";
 import { LABS } from "../public/js/labs.js";
@@ -68,6 +68,16 @@ test("a reset wins over older saves, and later work is kept", () => {
   assert.deepEqual(merge(before, reset).lessons, {});
   const after = { ...reset, ...lesson("l02-reading-a-report", NOW + 20), updatedAt: NOW + 20 };
   assert.deepEqual(Object.keys(merge(before, after).lessons), ["l02-reading-a-report"]);
+});
+
+test("a backup from before a reset can be imported again, and stays after the next sync", () => {
+  const backup = state({ ...lesson("l01-what-is-power-bi", NOW), sandbox: { code: "X = 1", by: "", filter: "", visual: "matrix", at: NOW } }), reset = { ...emptyState(), resetAt: NOW + 10, updatedAt: NOW + 10 };
+  const back = restore(reset, JSON.parse(JSON.stringify(backup)));
+  for (const s of [back, merge(back, reset), merge(reset, back)]) {
+    assert.equal(s.lessons["l01-what-is-power-bi"].done, true);
+    assert.equal(totalXp(s), 50);
+    assert.equal(s.sandbox.code, "X = 1");
+  }
 });
 
 test("the next step continues after the furthest one done, then goes back to what was skipped", () => {

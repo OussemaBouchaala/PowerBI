@@ -45,6 +45,7 @@ export function daxEditor(host, { value, label, names, onInput = () => {}, onRun
   let found = [], leaving = false;
   const paint = () => { pre.innerHTML = `${highlight(ta.value)}\n`; };
   const help = () => {
+    assist.classList.remove("away");
     const w = plain(word()), { f, arg } = calling(before());
     found = w.length > 1 || w === "[" ? names().filter((n) => plain(n).startsWith(w) && plain(n) !== w).slice(0, 6) : [];
     assist.innerHTML = found.length ? found.map((n) => `<button type="button" class="chip" data-action="complete" data-name="${esc(n)}">${esc(n)}</button>`).join("")
@@ -58,7 +59,7 @@ export function daxEditor(host, { value, label, names, onInput = () => {}, onRun
   const edited = () => { paint(); help(); onInput(ta.value); };
   ta.addEventListener("input", edited);
   for (const type of ["click", "keyup"]) ta.addEventListener(type, (e) => { if (type === "click" || /^(Arrow|Home|End)/.test(e.key)) help(); });
-  ta.addEventListener("blur", () => { assist.textContent = ""; });
+  ta.addEventListener("blur", () => assist.classList.add("away")); // hidden but still there: a button that moves while it is pressed misses its click
   ta.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); onRun(); }
     else if (e.key === "Escape") { found = []; assist.textContent = ""; leaving = true; return; } // Escape, then Tab, leaves the editor
@@ -134,8 +135,8 @@ export function daxCell(host, opts) {
       $("[name=value]").hidden = !ref;
     };
     values();
-    host.addEventListener("change", (e) => {
-      if (e.target.name === "col") values();
+    on(host, "change", "select", (select) => {
+      if (select.name === "col") values();
       const ref = $("[name=col]").value;
       Object.assign(view, { by: $("[name=by]").value, visual: $("[name=visual]").value, filter: ref ? `${ref}:${$("[name=value]").value}` : "" });
       opts.onInput?.({ ...view, code: editor.value });

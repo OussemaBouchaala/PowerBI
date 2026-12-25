@@ -42,3 +42,9 @@ export function merge(x, y) {
   }
   return out;
 }
+/** Adds a backup to the progress. Its entries may be older than a reset, so they are dated to survive it. */
+export function restore(state, raw) {
+  const { resetAt } = state, file = { ...normalize(raw), resetAt, updatedAt: Date.now() };
+  for (const e of [...MAPS.flatMap((map) => Object.values(file[map])), file.sandbox]) if (e) e.at = Math.max(num(e.at), resetAt);
+  return merge(state, file);
+}

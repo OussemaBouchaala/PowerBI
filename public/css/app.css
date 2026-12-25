@@ -186,6 +186,7 @@ code { padding: 1px 4px; border-radius: 4px; background: var(--soft); font: .9em
 pre i { font-style: normal; }
 pre .f { color: light-dark(#0f5aa6, #82bdf7); } pre .r { color: light-dark(#8a3d00, #f0a76b); } pre .s { color: light-dark(#8b1a2b, #f29aa3); } pre .n { color: light-dark(#0b6a4a, #79d1ae); } pre .k { color: light-dark(#6b2fa8, #cba6f7); } pre .c { color: var(--muted); }
 .assist { min-height: 24px; margin: 4px 0 6px; font-size: .85rem; color: var(--muted); }
+.assist.away { visibility: hidden; }
 .assist code b { color: var(--ink); text-decoration: underline; }
 .cell .row { margin-bottom: 14px; }
 .cell .extra { margin-left: auto; }

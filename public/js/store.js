@@ -1,7 +1,7 @@
 // What the browser keeps: the learner's progress (localStorage first, then synced to a private GitHub gist through the
 // server), who is signed in, and the AI tutor's settings.
 
-import { emptyState, normalize, merge } from "./merge.js";
+import { emptyState, merge, normalize, restore } from "./merge.js";
 import { toast } from "./ui.js";
 
 const PROGRESS = "pbi-academy-progress", AI = "pbi-ai-settings";
@@ -41,7 +41,7 @@ export function award(key, xp) {
   toast(`+${xp} XP`);
 }
 export function reset() { const now = Date.now(); state = { ...emptyState(), resetAt: now }; update(() => {}); }
-export function importProgress(json) { state = merge(state, { ...normalize(JSON.parse(json)), updatedAt: Date.now() }); update(() => {}); }
+export function importProgress(json) { state = restore(state, JSON.parse(json)); update(() => {}); }
 
 const failed = (e) => setSync("error", e.status === 401 ? "Your session ended. Reload the page to sign in again: your progress is kept in this browser." : `Not synced (${e.message}). Your progress is kept in this browser and will be sent again.`);
 /** Loads the progress of the other devices, then sends back what they do not have. */
