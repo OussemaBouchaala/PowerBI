@@ -1,4 +1,4 @@
-**Topic:** SUMX for row-level arithmetic, DIVIDE for a ratio of totals.
+Multiply row by row with SUMX, then divide totals with DIVIDE.
 
 ## Real example
 Discount given = list price minus price paid, per line, summed:

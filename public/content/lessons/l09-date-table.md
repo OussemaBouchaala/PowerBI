@@ -49,7 +49,6 @@ One marked date table, related to the date columns of your facts, and **turn off
 Text months sort alphabetically: Apr, Aug, Dec... Select 'Date'[Month], then **Column tools → Sort by column → MonthNum**. Now every visual shows Jan → Dec. The sandbox already does this for you:
 
 :::dax by=Date[Month] filter=Date[Year]:2026
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Days = COUNTROWS('Date')
 :::

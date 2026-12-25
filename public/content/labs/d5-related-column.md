@@ -1,4 +1,4 @@
-**Topic:** RELATED in a calculated column on the many side.
+Follow a relationship from a sales line to its product.
 
 ## Real example
 :::dax

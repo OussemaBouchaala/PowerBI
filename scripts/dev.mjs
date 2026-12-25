@@ -21,6 +21,7 @@ if (existsSync(envFile)) {
 }
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".md": "text/markdown; charset=utf-8", ".json": "application/json", ".png": "image/png" };
+const { headers: rules } = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"));
 const { default: middleware } = await import(pathToFileURL(join(root, "middleware.js")).href);
 const port = Number(process.env.PORT || 3000);
 
@@ -37,6 +38,7 @@ async function toRequest(req) {
 
 async function send(res, response) {
   res.statusCode = response.status;
+  for (const { key, value } of rules[0].headers) res.setHeader(key, value); // the same security headers as on Vercel
   response.headers.forEach((v, k) => { if (!k.startsWith("x-middleware")) res.setHeader(k, v); });
   res.end(Buffer.from(await response.arrayBuffer()));
 }

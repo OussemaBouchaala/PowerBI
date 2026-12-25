@@ -56,7 +56,7 @@ Usually **no**. Grouping in Power Query throws away detail: you can no longer sl
 :::
 
 :::mistake
-Grouping a text column with Sum. Group By with Sum on a column of type Text or Any fails. Change the column to a number type first.
+Summing a text column. Group By with Sum on a column of type Text or Any fails. Change the column to a number type first.
 :::
 
 ## Pivot (the reverse)

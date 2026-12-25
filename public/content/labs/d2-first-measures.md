@@ -1,10 +1,11 @@
-**Topic:** explicit base measures.
+Write the base measures that all later ones reuse.
 
 ## Real example
+Two measures that count and compare order lines:
+
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
-Total Cost List = SUMX(Product, Product[StandardCost])
 Order Lines = COUNTROWS(Sales)
+Highest Quantity = MAX(Sales[Quantity])
 :::
 
 ## Your mission

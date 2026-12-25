@@ -1,4 +1,4 @@
-**Topic:** trim, fix casing, replace values, remove blank rows and duplicates, in the right order.
+Clean text in the right order, so duplicates really disappear.
 
 ## Real example
 A product list has "  helmet", "HELMET " and "Helmet". The fix: Trim, then Capitalize Each Word, **then** Remove Duplicates. In the other order, the duplicates survive because Remove Duplicates is case-sensitive.

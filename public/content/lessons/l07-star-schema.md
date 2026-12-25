@@ -34,6 +34,23 @@ A fact table is a till receipt roll: every sale, one line each, with codes. Dime
 **Dimensions filter, facts get summarised.** If a column is used to slice, group or filter, it belongs in a dimension. If it is added up, it belongs in a fact.
 :::
 
+## From one flat file to a star
+
+Real files often arrive as one wide table. Split it in Power Query:
+
+1. Clean the flat query and untick **Enable load** on it.
+2. **Reference** it, keep only the product columns, and remove duplicates: that is your Product dimension.
+3. If there is no reliable product code, add one: **Add Column → Index Column** gives each product a number, called a **surrogate key**.
+4. Reference the flat query again for Sales, **merge** with Product to bring in the key, then remove the descriptive columns.
+
+:::check
+? After step 2, Product has 15 rows for 14 products. What is the most likely cause?
+- The index column created an extra row
+* One product is written in two ways, so it was not seen as a duplicate
+- A dimension always has one extra row for the total
+> "Helmet" and "Helmet " survive Remove Duplicates as two products. Trim and fix the casing before you remove duplicates.
+:::
+
 ## Keys
 
 Each dimension has a **key** column with unique values (ProductKey). The fact table stores that key for each row (Sales[ProductKey]), many times. The relationship between them is **one-to-many**: one product, many sales lines. In databases these are called a primary key and a foreign key; Power BI just calls it a relationship.

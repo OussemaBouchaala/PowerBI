@@ -14,7 +14,7 @@ Every visual answers a question. Name the question first, then pick the visual f
 | **one number** | card / KPI visual | a table with one cell |
 | exact values to look up | table or matrix | charts |
 | relationship between two measures | scatter chart | two separate bar charts |
-| geography | filled map or map (only when location matters) | a map just because the data has cities |
+| geography | Azure Maps (only when location matters) | a map just because the data has cities |
 
 :::key
 **Bar charts for categories, line charts for time, cards for headlines, tables for lookups.** That rule covers most of a good report.
@@ -47,6 +47,22 @@ A **line chart** of [Total Sales] by 'Date'[YearMonth], filtered to Helmet (or w
 Pie charts with many slices, 3D effects, dual axes with unrelated scales, and colours used as decoration. Use colour to **highlight** one thing (this year vs last year, the selected city) and keep the rest grey.
 :::
 
+## Tables that show the point
+
+A matrix gives exact values but hides the pattern. **Conditional formatting** brings it back: in the Format pane, open **Cell elements** and add a background colour, data bars or icons, driven by a value or by a measure. Use one colour that gets darker, not a rainbow.
+
+:::reveal When the answer is a paginated report
+A Power BI report is made for exploring on a screen: a long table shows only what fits, and prints only that. When people need every row on paper or PDF, such as an invoice, a stock list or an account statement, build a **paginated report** in Power BI Report Builder. It lays rows out over as many pages as needed, with headers and footers.
+:::
+
+:::check
+? Accounting wants a 40-page PDF of every order line each month, with a header on every page. What do you build?
+- A table visual with a small font
+* A paginated report
+- A matrix with "expand all"
+> Paginated reports are made for printing and exporting every row. A table visual prints only the rows visible on the page.
+:::
+
 ## Building a visual in Desktop
 
 Select a visual type in the **Visualizations** pane, then drag fields into its wells: **X-axis / Y-axis** (or Category / Values), **Legend**, **Tooltips**. Use the **Format** pane for titles, data labels and colours; and **Sort** (the "..." menu) to order bars by value. Measures go in values; dimension columns go on axes and legends.
@@ -59,6 +75,7 @@ Visual for comparing categories? :: Horizontal bar chart, sorted.
 Visual for a headline number? :: Card (or KPI with target and trend).
 Visual for exact values? :: Table or matrix.
 Visual for the relationship between two measures? :: Scatter chart.
+Power BI report or paginated report? :: Power BI report to explore on screen. Paginated report to print or export every row, page by page.
 When is a pie or donut acceptable? :: Parts of a whole with very few (2-5) slices.
 :::
 

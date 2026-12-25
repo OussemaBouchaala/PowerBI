@@ -7,7 +7,6 @@ You click "Bikes" in a bar chart and every other visual on the page changes. Not
 A visual is a question asked of the model. A bar chart with **Product[Category]** on the axis and **[Total Sales]** as the value asks: "for each category, what is Total Sales?" Power BI answers it by evaluating the measure once **per bar**, each time with a different filter: Category = Bikes, then Category = Accessories, and so on.
 
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Total Quantity = SUM(Sales[Quantity])
 :::
@@ -15,7 +14,6 @@ Total Quantity = SUM(Sales[Quantity])
 Change the grouping to cities: same measures, different question.
 
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Total Quantity = SUM(Sales[Quantity])
 :::
@@ -41,23 +39,25 @@ The filter context of one number on a page is the combination of:
 > By default, a click on one visual cross-filters the other visuals on the page, so the card sees the slicer and the click. You can change that with Format → Edit interactions.
 :::
 
-:::dax by=Product[Category] filter=Date[Year]:2026
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
-Total Sales = SUM(Sales[Amount])
+Here is a small report page to try it on. Pick a year, then click a bar or a month, and watch which numbers move.
+
+:::report
 :::
+
+Click **Bikes**: the cards and the months change, and the category chart keeps all its bars, because a visual is never filtered by its own selection.
 
 ## Totals are not sums
 
 The Total row of a matrix is evaluated **with no filter on the rows' column**. It is a separate calculation, not an addition of the visible rows. For a sum that changes nothing. For a distinct count it changes a lot:
 
-:::dax by=Customer[City]
+:::dax by=Product[Category]
 Customers Who Bought = DISTINCTCOUNT(Sales[CustomerKey])
 Lines = COUNTROWS(Sales)
 :::
 
-:::predict Each city row shows how many distinct customers bought there. Add the five city rows together, then compare with the Total row. Will they match?
+:::predict The four category rows add up to 80 customers. Why does the Total row say 20?
 ---
-In this data each customer lives in exactly one city, so they **do match**. Now imagine a customer who bought in two cities: they would count once in each city row but **once** in the total. Totals answer "how many distinct customers overall?", not "the sum of the rows". Never "fix" a total in Excel: understand which question it answers.
+Velo Tunis has 20 customers, and each of them bought something in all four categories. A customer counts once **in each row**, but only once in the total, because the total answers "how many different customers bought anything?". The Lines column does add up, because an order line belongs to a single category. Never "fix" a total in Excel: find out which question it answers.
 :::
 
 :::mistake

@@ -1,85 +1,82 @@
+// Every lesson, lab brief and exam question is checked, and every formula in them runs.
+
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { TRACKS, LABS } from "../public/js/curriculum.js";
-import { EXAM_QUESTIONS } from "../public/js/exams.js";
-import { parseLesson, parseBrief, md } from "../public/js/render.js";
-import { buildModel } from "../public/js/data.js";
-import { buildEngine, splitDefinitions } from "../public/js/checks.js";
-import { Engine } from "../public/js/dax.js";
+import { readFileSync, readdirSync } from "node:fs";
+import { COURSE, LESSONS, MOCK, TRACKS } from "../public/js/curriculum.js";
+import { LABS } from "../public/js/labs.js";
+import { cardsOf, hashId, inline, md, parseBrief, parseLesson, parseQuestions } from "../public/js/render.js";
+import { BASE, buildModel } from "../public/js/data.js";
+import { build, readFilters, readRef } from "../public/js/dax/engine.js";
 
 const model = buildModel();
-const read = (p) => readFileSync(new URL(`../public/content/${p}`, import.meta.url), "utf8");
+const dir = (name) => new URL(`../public/content/${name}/`, import.meta.url);
+const read = (name, id) => readFileSync(new URL(`${id}.md`, dir(name)), "utf8");
+const names = (name) => readdirSync(dir(name)).map((f) => f.replace(/\.md$/, "")).sort();
 
-function runDaxBlock(b, where) {
-  const { engine, errors, defined } = buildEngine(model, splitDefinitions(b.code));
-  assert.deepEqual(errors.filter((e) => !/^Broken =/.test(e.text)), [], `${where}: definitions fail`);
-  const measures = defined.filter((d) => d.kind === "measure").map((d) => d.name).filter((n) => n !== "Broken");
+function runDax(b) {
+  const { engine, defined, errors } = build(model, b.code, BASE);
+  assert.deepEqual(errors.map((e) => e.message), [], b.code);
+  const measures = defined.filter((d) => !d.table).map((d) => d.name).filter((n) => n !== "Broken"); // lesson 10 shows an error on purpose
   if (!measures.length) return;
-  const filters = [];
-  if (b.filter) {
-    const [ref, v] = b.filter.split(":");
-    const m = ref.match(/^'?([^'\[]+)'?\[([^\]]+)\]$/);
-    filters.push(Engine.colFilter(m[1], m[2], /^\d+$/.test(v) ? Number(v) : v));
-  }
-  const rows = b.by ? b.by.match(/^'?([^'\[]+)'?\[([^\]]+)\]$/) : null;
-  const res = engine.matrix({ rows: rows ? { table: rows[1], col: rows[2] } : null, measures, filters });
-  if (b.by) assert.ok(res.rows.length > 0, `${where}: matrix has rows`);
+  const { rows, total } = engine.matrix({ by: b.by ? readRef(b.by) : null, measures, filters: readFilters(b.filter) });
+  assert.ok(b.by ? rows.length : total.length, `no result: ${b.code}`);
 }
-
-const ids = new Set();
-for (const t of TRACKS) {
-  for (const l of t.lessons) {
-    test(`lesson ${l.id} parses, checks are well-formed, DAX blocks run`, () => {
-      assert.ok(!ids.has(l.id), "unique id");
-      ids.add(l.id);
-      const parts = parseLesson(read(`lessons/${l.id}.md`));
-      assert.ok(parts.length >= 3, "has several parts");
-      const blocks = parts.flatMap((p) => p.blocks);
-      assert.ok(blocks.some((b) => b.type === "cards" && b.cards.length >= 4), "has flashcards");
-      assert.ok(blocks.some((b) => b.type === "check"), "has a check");
-      assert.ok(blocks.some((b) => b.type === "explain" && b.model), "has an explain block with a model answer");
-      for (const b of blocks) {
-        if (b.type === "check") {
-          assert.ok(b.q && b.why, `check has a question and an explanation: ${b.q}`);
-          assert.ok(b.options.length >= 3, `at least 3 options: ${b.q}`);
-          assert.equal(b.options.filter((o) => o.correct).length, 1, `exactly one right answer: ${b.q}`);
-        }
-        if (b.type === "predict") assert.ok(b.q && b.answer, "predict has question and answer");
-        if (b.type === "dax") runDaxBlock(b, l.id);
-        if (b.type === "md") assert.ok(!/<script/i.test(md(b.text)), "no raw HTML survives");
-      }
-    });
-  }
+function checkQuestion(q) {
+  assert.ok(q.q && q.why, `needs a question and an explanation: ${q.q}`);
+  assert.ok(q.options.length >= 3, `needs three options: ${q.q}`);
+  assert.equal(q.options.filter((o) => o.correct).length, 1, `needs one right answer: ${q.q}`);
+  assert.equal(new Set(q.options.map((o) => o.text)).size, q.options.length, `repeats an option: ${q.q}`);
 }
+const BLOCKS = ["md", "hook", "analogy", "key", "mistake", "reveal", "predict", "check", "cards", "explain", "dax", "report"];
 
-test("every lesson file is in the curriculum", () => {
-  const files = readdirSync(new URL("../public/content/lessons/", import.meta.url)).map((f) => f.replace(/\.md$/, ""));
-  const known = new Set(TRACKS.flatMap((t) => t.lessons.map((l) => l.id)));
-  assert.deepEqual(files.filter((f) => !known.has(f)), []);
+test("the files match the course map", () => {
+  assert.deepEqual(names("lessons"), LESSONS.map((l) => l.id).sort());
+  assert.deepEqual(names("labs"), LABS.map((l) => l.id).sort());
+  assert.deepEqual(names("exams"), TRACKS.map((t) => t.id).sort());
+  assert.equal(new Set(COURSE.map((s) => s.href)).size, COURSE.length);
 });
 
-for (const lab of LABS) {
-  test(`brief ${lab.id} has an example, a mission and DAX that runs`, () => {
-    const b = parseBrief(read(`labs/${lab.id}.md`));
-    assert.ok(b.example, "has a Real example section");
-    assert.match(b.rest, /## Your mission/);
-    for (const p of parseLesson(b.example)) for (const blk of p.blocks) if (blk.type === "dax") runDaxBlock(blk, lab.id);
-  });
-}
-
-test("exam questions are well-formed and answers are spread out", () => {
-  const all = Object.values(EXAM_QUESTIONS).flat();
-  for (const q of all) {
-    assert.ok(q.answer >= 0 && q.answer < q.options.length, q.q);
-    assert.ok(q.why, q.q);
+for (const { id } of LESSONS) test(`lesson ${id}`, () => {
+  const parts = parseLesson(read("lessons", id)), blocks = parts.flatMap((p) => p.blocks), cards = cardsOf(parts);
+  assert.ok(parts.length >= 4, "has several parts");
+  assert.ok(cards.length >= 4 && new Set(cards.map((c) => hashId(c.q))).size === cards.length, "has flashcards, each once");
+  assert.ok(blocks.some((b) => b.type === "check"), "has a question");
+  assert.ok(blocks.some((b) => b.type === "explain" && b.model), "asks to explain, with a model answer");
+  for (const b of blocks) {
+    assert.ok(BLOCKS.includes(b.type), `unknown block ${b.type}`);
+    if (b.type === "check") checkQuestion(b);
+    if (b.type === "predict") assert.ok(b.q && b.answer, "a prediction has an answer");
+    if (b.type === "dax") runDax(b);
   }
-  for (const t of TRACKS) assert.ok(EXAM_QUESTIONS[t.id] && EXAM_QUESTIONS[t.id].length >= 3, t.id);
-  assert.ok(existsSync(new URL("../public/index.html", import.meta.url)));
 });
 
-test("markdown escapes HTML and only links http(s)", () => {
-  assert.equal(md("<img src=x onerror=alert(1)>"), "<p>&lt;img src=x onerror=alert(1)&gt;</p>");
-  assert.ok(!md("[x](javascript:alert(1))").includes("href"));
-  assert.ok(md("[x](https://learn.microsoft.com)").includes('href="https://learn.microsoft.com"'));
+for (const { id } of LABS) test(`brief ${id}`, () => {
+  const { intro, example, steps, hints } = parseBrief(read("labs", id));
+  assert.ok(intro && example, "has an introduction and an example");
+  for (const part of ["Your mission", "Steps", "Done when"]) assert.match(steps, new RegExp(`## ${part}`));
+  if (!id.startsWith("v") || id === "v4-match-visuals") assert.ok(hints.length, "has a hint");
+  for (const b of parseLesson(example).flatMap((p) => p.blocks)) if (b.type === "dax") runDax(b);
+});
+
+test("exams have enough good questions, each with a lesson to go back to", () => {
+  const seen = new Set();
+  for (const t of TRACKS) {
+    const all = parseQuestions(read("exams", t.id));
+    assert.ok(all.length >= Math.max(12, MOCK.draw[t.id] || 0), `${t.id}: ${all.length} questions`);
+    for (const q of all) {
+      checkQuestion(q);
+      assert.ok(q.options.length >= 4, `needs four options: ${q.q}`);
+      assert.ok(t.lessons.some((l) => l.id === q.lesson), `${t.id}: unknown lesson ${q.lesson}: ${q.q}`);
+      assert.ok(!seen.has(q.q), `asked twice: ${q.q}`);
+      seen.add(q.q);
+    }
+    for (const l of t.lessons) assert.ok(all.some((q) => q.lesson === l.id), `no question about ${l.id}`);
+  }
+});
+
+test("Markdown escapes everything it shows", () => {
+  for (const evil of ["<img src=x onerror=alert(1)>", "`<b>`", "| <i>a</i> |", "- <script>1</script>", "## <u>x</u>", "[a](javascript:alert(1))", '[a](https://x.tn/"onclick="1)'])
+    assert.doesNotMatch(md(evil), /<(img|b|i|script|u)[ >]|href="javascript|"onclick/i, evil);
+  assert.equal(inline("**a** and `b*c*`"), "<strong>a</strong> and <code>b*c*</code>");
 });

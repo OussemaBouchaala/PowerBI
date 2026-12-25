@@ -1,62 +1,64 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { buildModel } from "../public/js/data.js";
-import { LABS, TRACKS } from "../public/js/curriculum.js";
-import { checkDaxLab, checkPqLab, checkModelLab, checkClassifyLab, checkVisualLab, splitDefinitions } from "../public/js/checks.js";
+import { LABS } from "../public/js/labs.js";
+import { LESSONS } from "../public/js/curriculum.js";
+import { STEPS } from "../public/js/pq/query.js";
+import { FUNCTIONS } from "../public/js/dax/functions.js";
+import { checkLab, labQueries, solutionOf } from "../public/js/checks.js";
 
 const model = buildModel();
-const lessonIds = new Set(TRACKS.flatMap((t) => t.lessons.map((l) => l.id)));
+const lab = (id) => LABS.find((l) => l.id === id);
+const check = (id, work) => checkLab(lab(id), work, model);
+const failed = (res) => res.results.filter((r) => !r.ok);
 
-for (const lab of LABS) {
-  test(`lab ${lab.id}: reference passes, empty attempt fails`, () => {
-    assert.ok(lessonIds.has(lab.after), "lab is attached to a real lesson");
-    assert.ok(existsSync(new URL(`../public/content/labs/${lab.id}.md`, import.meta.url)), "brief exists");
-    let good, bad;
-    if (lab.kind === "dax") {
-      const sol = [...new Set(lab.expects.map((e) => (e.type === "column" ? `${e.table}[${e.name}] = ${e.reference}` : `${e.name} = ${e.reference}`)))];
-      good = checkDaxLab(model, lab, sol.join("\n"));
-      bad = checkDaxLab(model, lab, lab.starter || "");
-    } else if (lab.kind === "pq") {
-      good = checkPqLab(lab, lab.solution);
-      bad = checkPqLab(lab, []);
-    } else if (lab.kind === "model") {
-      good = checkModelLab(lab, lab.expected.map((e) => ({ ...e, card: "many-to-one", dir: "single" })), lab.dateTable);
-      bad = checkModelLab(lab, lab.expected.map((e) => ({ ...e, card: "many-to-one", dir: "both" })), lab.dateTable);
-    } else if (lab.kind === "classify") {
-      good = checkClassifyLab(lab, lab.items.map((i) => i.answer));
-      bad = checkClassifyLab(lab, lab.items.map(() => "Fact"));
-    } else {
-      good = checkVisualLab(lab, { visual: lab.best, axis: lab.expected.axis[0], measure: lab.expected.measure[0] });
-      bad = checkVisualLab(lab, { visual: "pie", axis: "Product[Color]", measure: "Margin %" });
-    }
-    assert.ok(good.ok, JSON.stringify(good.results.filter((r) => !r.ok)));
-    assert.ok(!bad.ok);
+for (const l of LABS) {
+  test(`lab ${l.id}: the solution passes, the starting point does not`, () => {
+    assert.ok(LESSONS.some((x) => x.id === l.after), "belongs to a lesson");
+    const good = checkLab(l, solutionOf(l), model);
+    assert.ok(good.ok, JSON.stringify(failed(good)));
+    assert.ok(!checkLab(l, l.starter ?? l.start, model).ok);
+    for (const u of l.uses || []) assert.ok(FUNCTIONS[u] || STEPS[u], `${u} exists`);
   });
 }
 
-test("DAX checker rejects a hard-coded number and accepts an equivalent formula", () => {
-  const lab = LABS.find((l) => l.id === "d6-bike-sales");
-  const total = checkDaxLab(model, lab, 'Bike Sales = CALCULATE(SUMX(Sales, Sales[Quantity] * Sales[UnitPrice]), Product[Category] = "Bikes")');
-  assert.ok(total.ok, JSON.stringify(total.results));
-  const hard = checkDaxLab(model, lab, "Bike Sales = 12345");
-  assert.ok(!hard.ok);
-  const noCalc = checkDaxLab(model, LABS.find((l) => l.id === "d3-profit-margin"), "Total Cost = SUMX(Sales, Sales[Quantity] * Sales[UnitCost])\nProfit = [Total Sales] - [Total Cost]\nMargin % = [Profit] / [Total Sales]");
-  assert.ok(!noCalc.ok, "Margin % with / instead of DIVIDE fails the 'Uses DIVIDE' check");
-  assert.ok(noCalc.results.filter((r) => !r.ok).every((r) => r.name === "Uses DIVIDE"));
+test("DAX: an equivalent formula passes, a hard-coded number or the wrong function does not", () => {
+  assert.ok(check("d6-bike-sales", 'Bike Sales = CALCULATE(SUMX(Sales, Sales[Quantity] * Sales[UnitPrice]), Product[Category] = "Bikes")').ok);
+  assert.match(failed(check("d6-bike-sales", "Bike Sales = 12345 // CALCULATE("))[0].message, /^For Customer\[City\] = \w+: expected [\d,.]+, got 12,345\.$/);
+  const slash = "Total Cost = SUMX(Sales, Sales[Quantity] * Sales[UnitCost])\nProfit = [Total Sales] - [Total Cost]\nMargin % = [Profit] / [Total Sales]";
+  assert.deepEqual(failed(check("d3-profit-margin", slash)).map((r) => r.name), ["Uses DIVIDE"]);
+  assert.match(failed(check("d2-first-measures", "Total Sales = SUM(Sales[Amount]"))[0].message, /\)/, "a syntax error is reported");
+  assert.match(failed(check("d14-allselected", "Selection Share % = DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Product)))"))[0].message, /Product\[Color\] = Black/);
 });
 
-test("PQ checker reports the failing step and order mistakes", () => {
-  const lab = LABS.find((l) => l.id === "p2-clean-customers");
-  const wrongOrder = [lab.solution[0], lab.solution[1], { type: "removeDuplicates", params: { cols: ["Customer"] } }, ...lab.solution.slice(2, 6)];
-  assert.ok(!checkPqLab(lab, wrongOrder).ok, "dedupe before fixing case leaves a duplicate");
-  const broken = checkPqLab(lab, [{ type: "removeColumns", params: { cols: ["Nope"] } }]);
-  assert.match(broken.results[0].message, /wasn't found/);
+test("DAX: a security rule is tried as each user", () => {
+  const res = failed(check("g3-rls-rule", 'Customer[Visible] = Customer[City] = "Sfax"'));
+  assert.deepEqual(res.map((r) => r.name), ["Customer[Visible] as karim@velotunis.tn", "Uses USERPRINCIPALNAME"]);
 });
 
-test("splitDefinitions keeps multi-line measures together", () => {
-  const defs = splitDefinitions("YoY % =\nVAR a = 1\nVAR b = 2\nRETURN\n    DIVIDE(a, b)\nProduct[Band] =\nSWITCH(\n    TRUE(),\n    Product[ListPrice] >= 1000, \"P\",\n    \"B\"\n)\nTotal = 1");
-  assert.equal(defs.length, 3);
-  assert.match(defs[0], /^YoY %/);
-  assert.match(defs[1], /SWITCH/);
+test("Power Query: the failing step, error cells and order mistakes are reported", () => {
+  const { solution } = lab("p2-clean-customers");
+  const early = [...solution.slice(0, 2), solution.at(-1), ...solution.slice(2, -1)];
+  assert.ok(!check("p2-clean-customers", early).ok, "removing duplicates before fixing the case leaves one");
+  assert.match(check("p2-clean-customers", [{ type: "removeColumns", params: { cols: ["Nope"] } }]).results[0].message, /wasn't found/);
+  assert.equal(check("p3-fix-errors", [{ type: "promoteHeaders" }, { type: "changeType", params: { col: "Price", to: "number" } }]).results[0].name, "No error cells");
+  assert.deepEqual(Object.keys(labQueries(lab("p6-append-merge"))), ["TunisSales", "SfaxSales", "Products"]);
+});
+
+test("modeling: flipped relationships are understood, extra or wrong ones are explained", () => {
+  const { rels, dateTable } = solutionOf(lab("m1-build-star"));
+  const flipped = rels.map((r) => ({ from: r.to, to: r.from, card: "one-to-many", dir: "single" }));
+  assert.ok(check("m1-build-star", { rels: flipped, dateTable }).ok);
+  assert.match(failed(check("m1-build-star", { rels: rels.map((r) => ({ ...r, dir: "both" })), dateTable }))[0].message, /single/);
+  assert.match(failed(check("m1-build-star", { rels: [...rels, { from: "Sales[UnitPrice]", to: "Product[ListPrice]", card: "many-to-many", dir: "both" }], dateTable }))[0].message, /Remove/);
+  const repaired = solutionOf(lab("m3-fix-model"));
+  assert.match(failed(check("m3-fix-model", { ...repaired, rels: repaired.rels.map((r) => ({ ...r, inactive: false })) }))[0].message, /inactive/);
+});
+
+test("classify and visual labs explain wrong answers", () => {
+  const facts = check("m2-fact-or-dimension", lab("m2-fact-or-dimension").items.map(() => "Fact"));
+  assert.equal(failed(facts).length, 3);
+  assert.match(failed(facts)[0].message, /Not “Fact”/);
+  assert.ok(check("v1-trend", { visual: "column", axis: "Date[YearMonth]", measure: "Total Sales" }).ok);
+  assert.deepEqual(failed(check("v3-kpi-card", { visual: "card", axis: "Date[Year]", measure: "Orders" })).map((r) => r.name), ["Axis"]);
 });

@@ -45,7 +45,11 @@ Select a column, then **Transform → Format**:
 - **Remove Rows → Remove Blank Rows**: drops rows where every cell is empty or null.
 - **Remove Rows → Remove Top Rows**: drops title lines above the real header.
 - **Filter** (the arrow on a column header): keep only rows that meet a condition, e.g. Quantity > 0. In M it is `Table.SelectRows(..., each [Quantity] > 0)`.
-- **Remove Duplicates** on selected columns keeps the **first** row of each duplicate group.
+- **Remove Duplicates** on selected columns keeps one row of each duplicate group, normally the first. Do not rely on a sort step just before it to choose which one.
+
+:::mistake
+Leaving "Helmet" and "HELMET" in a key column. Power Query sees two different values, but the model ignores case and sees a duplicate, so the relationship is refused. Fix the casing of keys in Power Query.
+:::
 
 ## Errors and nulls
 
@@ -62,7 +66,7 @@ The refresh succeeds silently and **300 rows disappear**. Remove Errors is conve
 
 ## Fill down
 
-Exported reports often show a category only on its first row and leave the cells below empty. **Transform → Fill → Down** copies the last non-empty value into the empty cells below it (`Table.FillDown`).
+Exported reports often show a category only on its first row and leave the cells below empty. **Transform → Fill → Down** copies the last value into the **null** cells below it (`Table.FillDown`). A cell that holds an empty text is not null and stays empty: if nothing happens, first replace the empty text with null.
 
 :::reveal Where do these steps show up in M?
 ```m
@@ -80,7 +84,7 @@ Trim vs Clean? :: Trim removes leading and trailing spaces; Clean removes non-pr
 Why replace bad values before changing type? :: A type change turns unconvertible text into Error cells.
 Is Remove Duplicates case-sensitive? :: Yes. Fix the casing first.
 Error vs null? :: Error = a step failed on that cell; null = no value.
-What does Fill Down do? :: Copies the last non-empty value into empty cells below it.
+What does Fill Down do? :: Copies the last value into the null cells below it. Replace empty text with null first.
 What does the ABC123 icon mean? :: Type Any: the type is not set. Set it explicitly.
 :::
 

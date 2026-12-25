@@ -1,92 +1,82 @@
-// Rendering helpers for sandbox results: a Power BI-like matrix, simple SVG charts, and table previews.
+// Results as HTML: matrices, tables and simple SVG charts drawn at the size they are shown.
 
 import { esc } from "./render.js";
-import { fmtValue } from "./checks.js";
+import { isBlank, show } from "./dax/values.js";
 
-const isPct = (name) => /%/.test(name);
+export const VISUALS = [["bar", "Bar chart"], ["column", "Column chart"], ["line", "Line chart"], ["pie", "Pie chart"], ["card", "Card"], ["table", "Table"]];
 
-export function fmtMeasure(name, v) {
-  if (v === null || v === undefined) return "";
-  if (typeof v === "number" && isPct(name) && isFinite(v)) return (v * 100).toFixed(1) + "%";
-  return fmtValue(v);
+/** A measure's value: "%" in its name shows it as a percentage. */
+export const valueText = (name, v) => (isBlank(v) ? "" : name.includes("%") && Number.isFinite(v) ? `${(v * 100).toFixed(1)}%` : show(v));
+/** A label, so a year stays 2026 and does not become 2,026. */
+export const labelText = (v) => (isBlank(v) ? "(Blank)" : typeof v === "number" ? String(v) : show(v));
+const isLabel = (col) => /(key|id|year|num)\]?$/i.test(col);
+
+/** The result of engine.matrix(). With `pick`, every number is a button (data-row, data-col). */
+export function matrixHtml({ by, measures, rows, total }, pick = false) {
+  const cell = (v, r, c) => { const t = esc(valueText(measures[c], v)); return `<td>${pick ? `<button type="button" data-action="why" data-row="${r}" data-col="${c}" title="Why this number?">${t || "&nbsp;"}</button>` : t}</td>`; };
+  const line = (head, values, r, cls = "") => `<tr${cls}><th scope="row">${esc(head)}</th>${values.map((v, c) => cell(v, r, c)).join("")}</tr>`;
+  return `<div class="scroll"><table class="matrix${pick ? " pick" : ""}"><thead><tr><th scope="col">${esc(by?.col || "")}</th>${measures.map((m) => `<th scope="col">${esc(m)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map((r, i) => line(labelText(r.key), r.values, i)).join("")}${line(by ? "Total" : "Result", total, -1, ' class="total"')}</tbody></table></div>`;
+}
+export function gridHtml({ head, rows }, { caption = "", marked = [], limit = 10 } = {}) {
+  const cls = (c) => (marked.includes(c) ? ' class="hl"' : "");
+  return `<div class="scroll"><table><caption>${esc(caption || `${rows.length} row${rows.length === 1 ? "" : "s"}`)}${rows.length > limit ? `, showing ${limit}` : ""}</caption><thead><tr>${head.map((c) => `<th scope="col"${cls(c)}>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.slice(0, limit).map((r) => `<tr>${r.map((v, i) => `<td${cls(head[i])}>${isBlank(v) ? "" : esc(isLabel(head[i]) ? labelText(v) : show(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+/** The first rows of a model table, calculated columns included. */
+export const tableHtml = (engine, table, opts) => {
+  const head = engine.columns(table), { length } = engine.model.tables[table];
+  return gridHtml({ head, rows: Array.from({ length }, (_, i) => head.map((c) => engine.value(table, i, c))) }, { caption: `${table}: ${length} rows`, ...opts });
+};
+
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+function scale(values, lo, hi) { // round steps, and always the zero line
+  const max = Math.max(0, ...values), min = Math.min(0, ...values), rough = (max - min || 1) / 4, power = 10 ** Math.floor(Math.log10(rough));
+  const step = [1, 2, 2.5, 5, 10].find((k) => k * power >= rough) * power, from = Math.floor(min / step) * step, to = Math.ceil(max / step) * step || step;
+  return { at: (v) => lo + ((v - from) / (to - from)) * (hi - lo), ticks: Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step) };
+}
+// A bar from x0 to x1 (or y0 to y1) with a rounded end.
+function bar(from, to, start, size, horizontal) {
+  const r = Math.min(4, Math.abs(to - from), size / 2) * Math.sign(to - from), q = Math.abs(r);
+  return horizontal
+    ? `M${from} ${start}H${to - r}q${r} 0 ${r} ${q}V${start + size - q}q0 ${q} ${-r} ${q}H${from}z`
+    : `M${start} ${from}V${to - r}q0 ${r} ${q} ${r}H${start + size - q}q${q} 0 ${q} ${-r}V${from}z`;
 }
 
-export function matrixHtml(result, rowLabel) {
-  const head = `<tr><th scope="col">${esc(rowLabel || "")}</th>${result.measures.map((m) => `<th scope="col" class="num">${esc(m)}</th>`).join("")}</tr>`;
-  const rows = result.rows.map((r) => `<tr><th scope="row">${esc(fmtValue(r.key))}</th>${r.values.map((v, i) => `<td class="num">${esc(fmtMeasure(result.measures[i], v))}</td>`).join("")}</tr>`).join("");
-  const total = `<tr class="total"><th scope="row">Total</th>${result.total.map((v, i) => `<td class="num">${esc(fmtMeasure(result.measures[i], v))}</td>`).join("")}</tr>`;
-  return `<div class="table-wrap"><table class="matrix">${`<thead>${head}</thead>`}<tbody>${rows}${total}</tbody></table></div>`;
-}
+/** rows: [{ key, values: [v] }]. With `field`, every mark is a button (data-key) and `picked` stays bright. */
+export function chartHtml(type, { rows, measures: [measure], total }, { width = 560, field = "", picked = null } = {}) {
+  const text = (v) => valueText(measure, v), axis = (v) => (measure.includes("%") ? `${Math.round(v * 100)}%` : Math.abs(v) >= 10_000 ? compact.format(v) : show(v));
+  if (type === "card") return `<figure class="figure"><b>${esc(text(total[0]) || "(Blank)")}</b><figcaption>${esc(measure)}</figcaption></figure>`;
+  const data = rows.map((r) => ({ key: labelText(r.key), raw: r.values[0], v: Number.isFinite(r.values[0]) ? r.values[0] : 0 }));
+  if (!data.length) return `<p class="muted">Nothing to draw: put a column on the axis.</p>`;
+  const W = Math.max(280, Math.min(width, 720)), w = (s) => 7 * s.length;
+  const mark = (d, body, tip = `${text(d.raw)}|${d.key}`) => `<g class="mark${picked !== null && picked !== d.key ? " dim" : ""}" data-tip="${esc(tip)}"${field ? ` role="button" tabindex="0" aria-pressed="${picked === d.key}" aria-label="${esc(`${d.key}: ${text(d.raw)}`)}" data-action="pick" data-field="${esc(field)}" data-key="${esc(d.key)}"` : ""}>${body}</g>`;
+  const svg = (h, body) => `<svg class="chart" width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" role="${field ? "group" : "img"}" aria-label="${esc(`${measure} as a ${type} chart: ${data.slice(0, 12).map((d) => `${d.key} ${text(d.raw)}`).join(", ")}`)}">${body}</svg>`;
 
-export function tablePreviewHtml(engine, table, highlight = [], limit = 8) {
-  const cols = engine.columns(table);
-  const rows = engine.model.tables[table].slice(0, limit).map((_, i) => cols.map((c) => engine.value(table, i, c)));
-  return `<div class="table-wrap"><table class="preview"><caption>${esc(table)}: first ${Math.min(limit, engine.model.tables[table].length)} of ${engine.model.tables[table].length} rows</caption><thead><tr>${cols.map((c) => `<th scope="col"${highlight.includes(c) ? ' class="hl"' : ""}>${esc(c)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((v, k) => `<td${highlight.includes(cols[k]) ? ' class="hl"' : ""}>${esc(fmtValue(v))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-}
-
-// type: bar | column | line | pie | card | table
-export function chartSvg(type, rows, measure, total) {
-  const W = 560, H = 280;
-  const vals = rows.map((r) => (typeof r.values[0] === "number" && isFinite(r.values[0]) ? r.values[0] : 0));
-  const labels = rows.map((r) => fmtValue(r.key));
-  const title = `${measure}${labels.length ? " by category" : ""}`;
-  if (type === "card") {
-    const v = total && total[0];
-    return `<div class="card-visual" role="img" aria-label="${esc(measure)}: ${esc(fmtMeasure(measure, v))}"><div class="card-value">${esc(fmtMeasure(measure, v))}</div><div class="card-label">${esc(measure)}</div></div>`;
-  }
-  if (!rows.length) return `<p class="muted">Choose an axis field to draw this chart.</p>`;
-  const max = Math.max(...vals, 0) || 1;
-  const min = Math.min(...vals, 0);
-  const span = max - min || 1;
-  const parts = [];
   if (type === "bar") {
-    const sorted = rows.map((r, i) => ({ l: labels[i], v: vals[i], raw: r.values[0] })).sort((a, b) => b.v - a.v);
-    const bh = Math.min(28, (H - 20) / sorted.length - 4);
-    const lw = 130;
-    sorted.forEach((d, i) => {
-      const y = 10 + i * (bh + 4);
-      const w = Math.max(0, ((d.v - Math.min(0, min)) / span) * (W - lw - 80));
-      parts.push(`<text x="${lw - 6}" y="${y + bh / 2 + 4}" text-anchor="end" class="lbl">${esc(d.l)}</text>`);
-      parts.push(`<rect x="${lw}" y="${y}" width="${w}" height="${bh}" class="bar${i === 0 ? " hi" : ""}"><title>${esc(d.l)}: ${esc(fmtMeasure(measure, d.raw))}</title></rect>`);
-      parts.push(`<text x="${lw + w + 4}" y="${y + bh / 2 + 4}" class="val">${esc(fmtMeasure(measure, d.raw))}</text>`);
-    });
-    const h = 20 + sorted.length * (bh + 4);
-    return `<svg viewBox="0 0 ${W} ${h}" class="chart" role="img" aria-label="Bar chart of ${esc(title)}">${parts.join("")}</svg>`;
+    data.sort((a, b) => b.v - a.v);
+    const left = Math.min(W * 0.4, 14 + Math.max(...data.map((d) => w(d.key)))), values = data.map((d) => d.v), room = Math.max(...data.map((d) => w(text(d.raw)))) + 10;
+    const min = Math.min(0, ...values), max = Math.max(0, ...values) || 1, x = (v) => left + ((v - min) / (max - min)) * (W - left - room);
+    return svg(data.length * 28 + 4, data.map((d, i) => mark(d, `<rect class="hit" x="0" y="${i * 28}" width="${W}" height="28"/>
+      <text x="${left - 8}" y="${i * 28 + 18}" text-anchor="end">${esc(d.key)}</text><path class="s1" d="${bar(x(0), x(d.v), i * 28 + 4, 20, true)}"/>
+      <text class="value" x="${x(Math.max(0, d.v)) + 6}" y="${i * 28 + 18}">${esc(text(d.raw))}</text>`)).join(""));
   }
   if (type === "pie") {
-    const totalV = vals.reduce((s, v) => s + Math.max(0, v), 0) || 1;
-    let a0 = -Math.PI / 2;
-    const cx = 140, cy = 140, r = 110;
-    rows.forEach((row, i) => {
-      const frac = Math.max(0, vals[i]) / totalV;
-      const a1 = a0 + frac * 2 * Math.PI;
-      const large = a1 - a0 > Math.PI ? 1 : 0;
-      const p = `M${cx},${cy} L${cx + r * Math.cos(a0)},${cy + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${cx + r * Math.cos(a1)},${cy + r * Math.sin(a1)} Z`;
-      parts.push(`<path d="${p}" class="slice s${i % 8}"><title>${esc(labels[i])}: ${(frac * 100).toFixed(1)}%</title></path>`);
-      parts.push(`<rect x="300" y="${20 + i * 20}" width="12" height="12" class="slice s${i % 8}"></rect><text x="318" y="${31 + i * 20}" class="lbl">${esc(labels[i])} (${(frac * 100).toFixed(0)}%)</text>`);
-      a0 = a1;
-    });
-    return `<svg viewBox="0 0 ${W} ${Math.max(H, 40 + rows.length * 20)}" class="chart" role="img" aria-label="Pie chart of ${esc(title)}">${parts.join("")}</svg>`;
+    const parts = data.length > 8 ? [...data.slice(0, 7), { key: "Other", v: data.slice(7).reduce((s, d) => s + d.v, 0) }] : data, sum = parts.reduce((s, d) => s + Math.max(0, d.v), 0) || 1;
+    const r = Math.min(100, W / 4), c = r + 4, H = Math.max(2 * c, parts.length * 22 + 8), p = (a) => `${c + r * Math.sin(a)} ${c - r * Math.cos(a)}`;
+    let a = 0;
+    return svg(H, parts.map((d, i) => {
+      const share = Math.max(0, d.v) / sum, from = a, to = (a += share * 2 * Math.PI), pct = `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
+      const slice = share > 0.9999 ? `<circle class="s${i + 1}" cx="${c}" cy="${c}" r="${r}"/>` : `<path class="s${i + 1} slice" d="M${c} ${c}L${p(from)}A${r} ${r} 0 ${share > 0.5 ? 1 : 0} 1 ${p(to)}z"/>`;
+      return mark({ ...d, raw: d.v }, `${slice}<rect class="s${i + 1}" x="${2 * c + 16}" y="${i * 22 + 8}" width="10" height="10" rx="2"/><text x="${2 * c + 34}" y="${i * 22 + 17}">${esc(d.key)} · ${pct}</text>`, `${pct}|${d.key}: ${text(d.v)}`);
+    }).join(""));
   }
-  // column and line share axes
-  const left = 60, bottom = H - 40, top = 16, right = W - 10;
-  const x = (i) => left + ((i + 0.5) * (right - left)) / rows.length;
-  const y = (v) => bottom - ((v - min) / span) * (bottom - top);
-  parts.push(`<line x1="${left}" y1="${y(0)}" x2="${right}" y2="${y(0)}" class="axis"/>`);
-  parts.push(`<text x="${left - 6}" y="${y(max) + 4}" text-anchor="end" class="val">${esc(fmtMeasure(measure, max))}</text>`);
-  const step = Math.ceil(rows.length / 12);
-  rows.forEach((_, i) => {
-    if (i % step === 0) parts.push(`<text x="${x(i)}" y="${bottom + 16}" text-anchor="middle" class="lbl">${esc(labels[i])}</text>`);
-  });
-  if (type === "column") {
-    const bw = Math.max(4, ((right - left) / rows.length) * 0.7);
-    rows.forEach((row, i) => {
-      parts.push(`<rect x="${x(i) - bw / 2}" y="${Math.min(y(vals[i]), y(0))}" width="${bw}" height="${Math.abs(y(vals[i]) - y(0))}" class="bar"><title>${esc(labels[i])}: ${esc(fmtMeasure(measure, row.values[0]))}</title></rect>`);
-    });
-  } else {
-    const pts = rows.map((_, i) => `${x(i)},${y(vals[i])}`).join(" ");
-    parts.push(`<polyline points="${pts}" class="line"/>`);
-    rows.forEach((row, i) => parts.push(`<circle cx="${x(i)}" cy="${y(vals[i])}" r="3.5" class="dot"><title>${esc(labels[i])}: ${esc(fmtMeasure(measure, row.values[0]))}</title></circle>`));
-  }
-  return `<svg viewBox="0 0 ${W} ${H}" class="chart" role="img" aria-label="${type === "line" ? "Line" : "Column"} chart of ${esc(title)}">${parts.join("")}</svg>`;
+  const H = 260, bottom = H - 26, { at: y, ticks } = scale(data.map((d) => d.v), bottom, 10), left = Math.max(...ticks.map((t) => w(axis(t)))) + 12;
+  const slot = (W - left - 8) / data.length, x = (i) => left + (i + 0.5) * slot, every = Math.ceil((Math.max(...data.map((d) => w(d.key))) + 10) / slot), thick = Math.min(24, slot * 0.7);
+  const grid = ticks.map((t) => `<line class="grid" x1="${left}" x2="${W - 8}" y1="${y(t)}" y2="${y(t)}"/><text x="${left - 8}" y="${y(t) + 4}" text-anchor="end">${esc(axis(t))}</text>`).join("");
+  const names = data.map((d, i) => (i % every ? "" : `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(d.key)}</text>`)).join("");
+  const line = type === "line" ? `<polyline class="line" points="${data.map((d, i) => `${x(i)},${y(d.v)}`).join(" ")}"/>` : "";
+  return svg(H, grid + names + line + data.map((d, i) => mark(d, `<rect class="hit" x="${x(i) - slot / 2}" y="0" width="${slot}" height="${bottom}"/>${type === "line"
+    ? `<line class="cross" x1="${x(i)}" x2="${x(i)}" y1="10" y2="${bottom}"/><circle class="s1 dot" cx="${x(i)}" cy="${y(d.v)}" r="4"/>`
+    : `<path class="s1" d="${bar(y(0), y(d.v), x(i) - thick / 2, thick, false)}"/>`}`)).join(""));
 }

@@ -11,7 +11,6 @@ CALCULATE evaluates an expression in a **modified** filter context:
 3. Evaluate the expression in that new context.
 
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Bike Sales = CALCULATE([Total Sales], Product[Category] = "Bikes")
 :::
@@ -24,7 +23,6 @@ Each city row keeps its city filter (CALCULATE did not touch City) and adds Cate
 :::
 
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Bike Sales = CALCULATE([Total Sales], Product[Category] = "Bikes")
 Bike Sales Kept = CALCULATE([Total Sales], KEEPFILTERS(Product[Category] = "Bikes"))
@@ -39,7 +37,6 @@ A filter argument on a column **overwrites** existing filters on that column. Wr
 ALL(table) or ALL(column) as a CALCULATE argument **removes** filters. REMOVEFILTERS does the same with a clearer name. The classic use is a percentage of a total:
 
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 All Products Sales = CALCULATE([Total Sales], ALL(Product))
 Share % = DIVIDE([Total Sales], [All Products Sales])
@@ -54,21 +51,52 @@ Share % = DIVIDE([Total Sales], [All Products Sales])
 :::
 
 :::dax by=Product[Category] filter=Customer[City]:Sfax
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 All Products Sales = CALCULATE([Total Sales], ALL(Product))
 Share % = DIVIDE([Total Sales], [All Products Sales])
 :::
 
-## Filter arguments that are tables: FILTER
+## Which total? ALL, ALLEXCEPT, ALLSELECTED
 
-A boolean filter like `Product[Category] = "Bikes"` may use **one column**. For a condition on several columns, or on a measure, pass a **table** built with FILTER:
+"Share of the total" needs one more question: the total of what?
+
+| Function | Removes |
+|---|---|
+| ALL(Product) | every filter on Product, slicers included |
+| ALLEXCEPT(Product, Product[Category]) | every filter on Product except the one on Category |
+| ALLSELECTED(Product) | only the filters of the visual's own rows, so slicers still count |
+
+A slicer keeps black products only. Compare the two shares:
+
+:::dax by=Product[Category] filter=Product[Color]:Black
+Total Sales = SUM(Sales[Amount])
+Share of everything = DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Product)))
+Share of selection = DIVIDE([Total Sales], CALCULATE([Total Sales], ALLSELECTED(Product)))
+:::
+
+:::check
+? The reader selects three categories in a slicer and expects the percentages to add up to 100%. Which total should the measure divide by?
+- CALCULATE([Total Sales], ALL(Product))
+* CALCULATE([Total Sales], ALLSELECTED(Product))
+- [Total Sales]
+> ALLSELECTED keeps what the reader chose outside the visual, so the visible rows add up to 100%. With ALL, they add up to the selection's share of everything.
+:::
+
+## Several conditions, and FILTER
+
+Several filter arguments are combined with **AND**. For OR on one column, use **IN**. One condition may also use several columns of the same table:
 
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
+Bikes in 2026 = CALCULATE([Total Sales], Product[Category] = "Bikes", 'Date'[Year] = 2026)
+Bikes or Clothing = CALCULATE([Total Sales], Product[Category] IN {"Bikes", "Clothing"})
+Red Bikes = CALCULATE([Total Sales], Product[Category] = "Bikes" && Product[Color] = "Red")
+:::
+
+A simple condition cannot use a **measure**, or columns of different tables joined with OR. Then pass a **table** built with FILTER. This one keeps only the products that sell for more than 40,000 TND:
+
+:::dax by=Customer[Segment]
 Total Sales = SUM(Sales[Amount])
-Red Bike Sales = CALCULATE([Total Sales], FILTER(Product, Product[Category] = "Bikes" && Product[Color] = "Red"))
-Bulk Lines = CALCULATE([Total Sales], Sales[Quantity] >= 3)
+Top Product Sales = CALCULATE([Total Sales], FILTER(ALL(Product[Product]), [Total Sales] > 40000))
 :::
 
 :::mistake
@@ -86,7 +114,9 @@ What does CALCULATE do? :: Evaluates an expression in a filter context modified 
 Filter argument on a column that is already filtered? :: It replaces the existing filter on that column (unless wrapped in KEEPFILTERS).
 What does ALL(Product) do inside CALCULATE? :: Removes all filters on the Product table.
 % of total pattern? :: DIVIDE([Measure], CALCULATE([Measure], ALL(Dimension))).
-When do you need FILTER inside CALCULATE? :: For conditions on several columns or on a measure.
+When do you need FILTER inside CALCULATE? :: For a condition on a measure, or an OR between columns of different tables.
+ALL vs ALLSELECTED for a share? :: ALL ignores slicers too. ALLSELECTED keeps them, so the visible rows add up to 100%.
+How are two filter arguments of CALCULATE combined? :: With AND. For OR on one column, use IN.
 Why prefer column filters over FILTER(fact table)? :: FILTER on a fact table iterates every row and filters the whole table: slower and broader.
 :::
 

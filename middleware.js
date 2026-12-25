@@ -3,7 +3,7 @@
 import { next } from "@vercel/functions";
 import { getUser, json } from "./lib/session.js";
 
-const PUBLIC = new Set(["/login.html", "/js/login.js", "/api/login", "/favicon.svg", "/robots.txt"]);
+const PUBLIC = new Set(["/login.html", "/js/login.js", "/css/app.css", "/api/login", "/favicon.svg", "/robots.txt"]);
 
 export default async function middleware(request) {
   const url = new URL(request.url);

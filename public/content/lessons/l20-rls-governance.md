@@ -10,7 +10,6 @@ The Sfax store manager should see Sfax numbers, and only Sfax numbers, in the sa
 Because filters flow through relationships, a filter on Customer also filters Sales. The manager's [Total Sales] is Sfax only, everywhere.
 
 :::dax by=Product[Category] filter=Customer[City]:Sfax
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 :::
 
@@ -33,7 +32,14 @@ One role per city does not scale. With a table that maps users to cities (UserCi
 [Email] = USERPRINCIPALNAME()
 ```
 
-Relate UserCity[City] to a City dimension (or to Customer[City] through a bridge), so the filter flows to Sales. USERPRINCIPALNAME() returns the signed-in user's email (UPN). Each user sees only the cities listed for them.
+Relate UserCity[City] to a City dimension, so the filter flows to Sales. USERPRINCIPALNAME() returns the signed-in user's email (UPN). Each user sees only the cities listed for them.
+
+When each person has exactly one city, you can skip the extra relationship and put the rule directly on Customer:
+
+```dax
+-- Role "City managers", filter on table Customer:
+[City] = LOOKUPVALUE ( UserCity[City], UserCity[Email], USERPRINCIPALNAME () )
+```
 
 :::key
 Static RLS: a hard-coded value per role. Dynamic RLS: one role that compares a security table with USERPRINCIPALNAME().
@@ -56,9 +62,9 @@ Hiding a page or a visual and calling it security. Hidden pages, filters and vis
 ## Governance in the service
 
 - **Sensitivity labels** (Microsoft Purview Information Protection), such as "Confidential", follow the data into exports.
-- **Endorsement**: mark trusted semantic models as **Promoted** or **Certified** so people reuse them instead of building their own.
+- **Endorsement**: mark trusted items so people reuse them instead of building their own. **Promoted**: any owner can say "ready to use". **Certified**: a reviewer named by the administrator confirms the quality. **Master data**: the official source for things like product codes.
 - **Lineage view** shows which reports depend on which semantic models and sources.
-- **Object-level security (OLS)** hides whole tables or columns from roles (set up with external tools such as Tabular Editor).
+- **Object-level security (OLS)** hides whole tables or columns, such as UnitCost, from a role. You set it in Desktop's TMDL view or with Tabular Editor. A visual that uses a hidden column shows an error to that role.
 
 ## Lock it in
 
@@ -74,5 +80,5 @@ Is hiding a page security? :: No. Only RLS/OLS restrict data.
 
 :::explain Design RLS for Velo Tunis: the owner sees everything, each of five store managers sees their city, and a regional manager sees Sousse and Nabeul.
 ---
-Create a UserCity table with one row per user and city they may see (the regional manager has two rows). Relate it to the city dimension so it filters Sales, and define one role with the filter [Email] = USERPRINCIPALNAME() on UserCity. Add the managers' security group to that role in the service. The owner either has no role restriction through a separate "All" role with no filter, or is a workspace Member; test each case with View as.
+Create a UserCity table with one row per user and city they may see (the regional manager has two rows). Relate it to the city dimension so it filters Sales, and define one role with the filter [Email] = USERPRINCIPALNAME() on UserCity. Add the managers' security group to that role in the service. The owner gets a second role without any filter, or is a workspace Member, whom RLS does not restrict. Test each case with View as.
 :::

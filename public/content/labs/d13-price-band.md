@@ -1,6 +1,8 @@
-**Topic:** SWITCH(TRUE()) for bands.
+Turn a price into a label.
 
 ## Real example
+A size label for each order line:
+
 :::dax
 Sales[Size] = SWITCH(TRUE(), Sales[Quantity] >= 3, "Bulk", Sales[Quantity] = 2, "Pair", "Single")
 :::
@@ -10,7 +12,7 @@ Add **Product[Price Band]**: "Premium" from 1,000 TND list price, "Mid" from 60 
 
 ## Steps
 1. A calculated column on Product.
-2. SWITCH(TRUE(), ...) with the highest band first.
+2. Test the conditions with SWITCH, as in the example. Mind their order.
 
 ## Done when
 Every product has the right band, and the formula uses SWITCH.

@@ -1,142 +1,88 @@
-// Progress store: localStorage first (works offline), synced to a private GitHub Gist through /api/progress.
+// What the browser keeps: the learner's progress (localStorage first, then synced to a private GitHub gist through the
+// server), who is signed in, and the AI tutor's settings.
 
-import { emptyState, normalize, merge, totalXp } from "./merge.js";
+import { emptyState, merge, normalize, restore } from "./merge.js";
+import { toast } from "./ui.js";
 
-const KEY = "pbi-academy-progress";
-let state = load();
+const PROGRESS = "pbi-academy-progress", AI = "pbi-ai-settings";
+const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window or full: the gist still has it */ } };
+
+// ---- server
+export const session = { me: null };
+export async function api(path, body, { method = "POST", ...init } = {}) {
+  const r = await fetch(`/api/${path}`, body === undefined ? init : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body), ...init });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || `The server answered HTTP ${r.status}.`), { status: r.status });
+  return data;
+}
+
+// ---- progress
+let state = emptyState(), pushing = 0;
+try { state = normalize(read(PROGRESS)); } catch { /* nothing saved here yet */ }
+export let sync = { mode: "local", text: "Saved in this browser only." };
 const listeners = new Set();
-let pushTimer = null;
-let syncStatus = { mode: "local", text: "Saved in this browser", at: 0 };
+export const onChange = (fn) => listeners.add(fn);
+export const getState = () => state;
+function changed(next = state) { state = next; write(PROGRESS, state); listeners.forEach((fn) => fn(state)); }
+const setSync = (mode, text) => { sync = { mode, text }; changed(); };
 
-function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? normalize(JSON.parse(raw)) : emptyState();
-  } catch {
-    return emptyState();
-  }
-}
-
-export function getState() { return state; }
-export function getSyncStatus() { return syncStatus; }
-export function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
-function emit() { listeners.forEach((fn) => fn(state)); }
-
-function persist({ push = true } = {}) {
-  localStorage.setItem(KEY, JSON.stringify(state));
-  emit();
-  if (push && syncStatus.mode !== "local") schedulePush();
-}
-
-// Apply a change. fn receives a draft (the state itself) and mutates it.
+/** Applies fn to the state, saves it, and sends it to the gist a few seconds later. */
 export function update(fn) {
   fn(state);
   state.updatedAt = Date.now();
-  persist();
+  changed();
+  if (sync.mode !== "local") { clearTimeout(pushing); pushing = setTimeout(push, 3000); }
 }
-
-// Award XP once per key. Returns the XP gained (0 if already awarded).
+/** Gives XP once per key. */
 export function award(key, xp) {
-  if (state.awards[key]) return 0;
+  if (state.awards[key]) return;
   update((s) => { s.awards[key] = { xp, at: Date.now() }; });
-  toastXp(xp);
-  return xp;
+  toast(`+${xp} XP`);
 }
+export function reset() { const now = Date.now(); state = { ...emptyState(), resetAt: now }; update(() => {}); }
+export function importProgress(json) { state = restore(state, JSON.parse(json)); update(() => {}); }
 
-export function xp() { return totalXp(state); }
-
-export function resetProgress() {
-  const now = Date.now();
-  state = { ...emptyState(), resetAt: now, updatedAt: now };
-  persist();
-}
-
-export function importProgress(json) {
-  const incoming = normalize(JSON.parse(json));
-  state = merge(state, { ...incoming, updatedAt: Math.max(incoming.updatedAt, Date.now()) });
-  persist();
-}
-
-// ------------------------------------------------------------------------------------------- sync
-
-function setStatus(mode, text) {
-  syncStatus = { mode, text, at: Date.now() };
-  emit();
-}
-
+const failed = (e) => setSync("error", e.status === 401 ? "Your session ended. Reload the page to sign in again: your progress is kept in this browser." : `Not synced (${e.message}). Your progress is kept in this browser and will be sent again.`);
+/** Loads the progress of the other devices, then sends back what they do not have. */
 export async function startSync() {
+  if (!session.me?.sync) return setSync("local", "Saved in this browser only: the server has no GitHub token for syncing.");
   try {
-    const r = await fetch("/api/progress", { headers: { accept: "application/json" }, credentials: "same-origin" });
-    if (r.status === 503) { setStatus("local", "Saved in this browser (Gist sync is not configured on the server)"); return; }
-    if (r.status === 401) { location.href = "/login.html"; return; }
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    const body = await r.json();
-    const merged = merge(state, body.state || emptyState());
-    const changed = JSON.stringify(merged) !== JSON.stringify(normalize(body.state || emptyState()));
+    const theirs = normalize((await api("progress")).state), merged = merge(state, theirs);
     state = merged;
-    setStatus("gist", "Synced to your GitHub Gist");
-    persist({ push: false });
-    if (changed) await pushNow();
-  } catch (e) {
-    setStatus("error", `Sync failed (${e.message}). Progress is kept in this browser and will sync later.`);
-  }
+    setSync("gist", "Synced to your private GitHub gist.");
+    if (JSON.stringify(merged) !== JSON.stringify(theirs)) await push();
+  } catch (e) { failed(e); }
 }
-
-function schedulePush() {
-  clearTimeout(pushTimer);
-  pushTimer = setTimeout(pushNow, 3000);
-}
-
-export async function pushNow({ keepalive = false } = {}) {
-  clearTimeout(pushTimer);
-  if (syncStatus.mode === "local") return;
+export async function push({ leaving = false } = {}) {
+  clearTimeout(pushing);
+  pushing = 0;
+  if (sync.mode === "local") return;
+  const body = { state };
   try {
-    const r = await fetch("/api/progress", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      credentials: "same-origin",
-      body: JSON.stringify({ state }),
-      keepalive,
-    });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    if (!keepalive) {
-      const body = await r.json();
-      state = merge(state, body.state);
-      localStorage.setItem(KEY, JSON.stringify(state));
-      setStatus("gist", "Synced to your GitHub Gist");
-    }
-  } catch (e) {
-    setStatus("error", `Sync failed (${e.message}). Will retry on the next change.`);
-  }
+    const saved = await api("progress", body, { method: "PUT", keepalive: leaving && JSON.stringify(body).length < 60_000 }); // the limit of keepalive requests
+    state = merge(state, saved.state);
+    setSync("gist", "Synced to your private GitHub gist.");
+  } catch (e) { failed(e); }
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden && pushing) push({ leaving: true }); });
+addEventListener("online", () => push());
+addEventListener("storage", (e) => { if (e.key === PROGRESS && e.newValue) try { state = merge(state, JSON.parse(e.newValue)); listeners.forEach((fn) => fn(state)); } catch { /* not ours */ } }); // another tab
+
+// ---- AI tutor settings: { provider, key, model }. The key stays in this browser; each question carries it to the server.
+export const getAi = () => ({ provider: "gemini", key: "", model: "", ...read(AI) });
+export const setAi = (settings) => (settings ? write(AI, settings) : localStorage.removeItem(AI));
+export const aiReady = () => Boolean(getAi().key || session.me?.ai.providers.find((p) => p.id === getAi().provider)?.siteKey);
+/** Asks the tutor. When the chosen model no longer exists, the one that answered replaces it. */
+export async function ask(mode, fields) {
+  const ai = getAi(), { text, model, gone } = await api("ask", { mode, ...ai, ...fields });
+  if (gone) setAi({ ...ai, model });
+  return text;
 }
 
-if (typeof document !== "undefined") {
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden" && pushTimer) pushNow({ keepalive: true });
-  });
-  // Another tab changed progress: reload it so tabs don't overwrite each other.
-  window.addEventListener("storage", (e) => {
-    if (e.key === KEY && e.newValue) {
-      try { state = merge(state, JSON.parse(e.newValue)); emit(); } catch { /* ignore */ }
-    }
-  });
+// ---- course texts
+const texts = new Map();
+export function loadText(path) {
+  if (!texts.has(path)) texts.set(path, fetch(`/content/${path}.md`).then((r) => { if (!r.ok) throw new Error(`This page could not be loaded (HTTP ${r.status}).`); return r.text(); }).catch((e) => { texts.delete(path); throw e; }));
+  return texts.get(path);
 }
-
-// ------------------------------------------------------------------------------------------ toast
-
-let toastEl = null;
-export function toast(text) {
-  if (typeof document === "undefined") return;
-  if (!toastEl) {
-    toastEl = document.createElement("div");
-    toastEl.className = "toast";
-    toastEl.setAttribute("role", "status");
-    toastEl.setAttribute("aria-live", "polite");
-    document.body.appendChild(toastEl);
-  }
-  toastEl.textContent = text;
-  toastEl.classList.add("show");
-  clearTimeout(toastEl._t);
-  toastEl._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
-}
-function toastXp(xp) { if (xp > 0) toast(`+${xp} XP`); }

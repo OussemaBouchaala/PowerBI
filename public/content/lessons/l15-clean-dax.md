@@ -7,7 +7,6 @@ Your YoY % measure works but nobody (including you, next month) can read it: the
 Variables store a value once and name it:
 
 :::dax by=Product[Category] filter=Date[Year]:2026
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 YoY % =
 VAR Current = [Total Sales]
@@ -31,7 +30,6 @@ Variables are evaluated **once**, in the context where they are defined, then re
 `DIVIDE(a, b)` returns blank (or an alternate result you pass as a third argument) when b is zero or blank. The `/` operator returns Infinity or NaN errors that break visuals.
 
 :::dax by=Customer[City]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Bike Sales = CALCULATE([Total Sales], Product[Category] = "Bikes")
 Clothing Sales = CALCULATE([Total Sales], Product[Category] = "Clothing")
@@ -61,7 +59,6 @@ Ordering conditions from smallest to largest: `ListPrice >= 60` first would catc
 RANKX(table, expression) evaluates the expression for each row of the table and returns the position of the current value. Iterate over **ALL** values, so the rank compares with every product, not only the one in the current row:
 
 :::dax by=Product[Product]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Total Sales = SUM(Sales[Amount])
 Product Rank = RANKX(ALL(Product[Product]), [Total Sales])
 :::
@@ -69,6 +66,10 @@ Product Rank = RANKX(ALL(Product[Product]), [Total Sales])
 :::predict What would Product Rank show on every row if you wrote RANKX(VALUES(Product[Product]), [Total Sales])?
 ---
 **1 on every row.** On each matrix row, VALUES(Product[Product]) contains only that row's product, so the product is compared with itself. ALL removes the row's filter so the ranking table holds every product.
+:::
+
+:::reveal Hide the rank on the Total row
+On the Total row no product is selected, so the rank shows 1, which means nothing. Test the level first: `IF(ISINSCOPE(Product[Product]), RANKX(ALL(Product[Product]), [Total Sales]))`. ISINSCOPE is true only on rows grouped by that column.
 :::
 
 :::reveal Formatting and organising measures

@@ -61,7 +61,7 @@ By default, profiling uses only the **top 1,000 rows**. A column can look 100% v
 
 :::predict A column holds "120", "60" and "n/a". You change its type to Decimal Number. What happens to "n/a"?
 ---
-It becomes an **Error** cell (DataFormat.Error), not a blank. You will learn to replace or remove errors in the next lesson. Errors in a column make the refresh report errors, and rows with errors may not load the way you expect.
+It becomes an **Error** cell (DataFormat.Error), not a blank. You will learn to replace or remove errors in the next lesson. The row still loads, but the cell arrives **blank** in the model and Power BI only reports how many errors it met, so it is easy to miss.
 :::
 
 :::reveal What is query folding?

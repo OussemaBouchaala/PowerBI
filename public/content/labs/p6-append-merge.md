@@ -1,4 +1,4 @@
-**Topic:** stack two queries with Append, then look up a column with Merge.
+Stack two store files, then look up the category.
 
 ## Real example
 January and February files have the same columns: Append stacks them. A Stores list maps StoreCode to Region: Merge on StoreCode (left outer) and expand Region to add it to every row.

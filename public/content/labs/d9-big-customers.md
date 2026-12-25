@@ -1,4 +1,4 @@
-**Topic:** FILTER over a dimension with a measure: context transition.
+Test every customer with a measure, and count those that pass.
 
 ## Real example
 Number of products that sold more than 20 units:

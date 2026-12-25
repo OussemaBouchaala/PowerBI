@@ -1,4 +1,4 @@
-**Topic:** recognise facts (events with numbers) and dimensions (things you slice by).
+Decide what each table of a bike shop is.
 
 ## Real example
 "Payments (PaymentID, Date, CustomerKey, Amount)" is a fact: one row per payment event, an amount to add up, keys to dimensions. "Store (StoreKey, Name, City, Manager)" is a dimension: one row per store, descriptive columns.

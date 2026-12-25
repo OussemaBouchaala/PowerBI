@@ -11,7 +11,7 @@ Aggregators take **one column** and reduce the visible rows to one number:
 | SUM(col) | total |
 | AVERAGE(col) | arithmetic mean |
 | MIN(col), MAX(col) | smallest, largest |
-| COUNT(col) | number of non-blank numbers or dates |
+| COUNT(col) | number of values that are not blank |
 | DISTINCTCOUNT(col) | number of distinct values |
 | COUNTROWS(table) | number of rows of a table |
 
@@ -47,7 +47,6 @@ An iterator creates a row context over the table you give it, **inside** the fil
 ## AVERAGE vs AVERAGEX: which average?
 
 :::dax by=Product[Category]
-Sales[Amount] = Sales[Quantity] * Sales[UnitPrice]
 Avg Line Amount = AVERAGE(Sales[Amount])
 Avg Order Value = AVERAGEX(VALUES(Sales[OrderID]), CALCULATE(SUM(Sales[Amount])))
 :::

@@ -1,4 +1,4 @@
-**Topic:** see where conversion errors come from and fix them deliberately.
+Find out why a value becomes an error, then decide what to do with it.
 
 ## Real example
 A Weight column has "12", "8.5" and "unknown". Changing its type to number makes "unknown" an Error. Better: Replace "unknown" with the right value (or null) **before** the type change. Remove Errors is for values you have decided you don't want.
