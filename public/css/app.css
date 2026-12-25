@@ -263,7 +263,7 @@ legend { padding: 0 0 6px; font-weight: 600; font-size: .92rem; }
 .diagram path { fill: none; stroke: var(--link); stroke-width: 1.6; }
 .diagram .inactive { stroke-dasharray: 5 4; }
 .diagram circle { fill: var(--link); }
-.diagram section { border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--bg); }
+.diagram section { position: relative; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; background: var(--bg); }
 .diagram h4 { margin: 0; padding: 6px 10px; background: var(--soft); }
 .diagram button { display: block; width: 100%; padding: 5px 10px; border: 0; background: none; font-size: .88rem; text-align: left; }
 .diagram button:hover { background: var(--soft); }
@@ -344,4 +344,5 @@ legend { padding: 0 0 6px; font-weight: 600; font-size: .92rem; }
   .areas progress { grid-row: 2; }
   .diagram { gap: 24px 40px; }
 }
+@media (hover: none) { kbd { display: none; } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }

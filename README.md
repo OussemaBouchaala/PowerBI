@@ -6,22 +6,24 @@ DAX you write runs in a real engine inside the browser, so every example and lab
 
 ## What is inside
 
-- **6 tracks, 20 lessons** mapped to the PL-300 exam areas: get started, prepare data with Power Query, model the
-  data, calculate with DAX, visualize and analyze, deploy and secure.
-- **Lessons in small parts.** Each part has to be read and its check answered before the next opens. Parts mix
-  explanations, analogies, "predict first" questions, live DAX blocks (press Run), key ideas, common mistakes,
-  flashcards and an "explain it" exercise.
-- **24 labs**, each showing a worked example first ("See it work first"), then the task ("Now your turn"):
-  - Power Query labs: build the applied steps yourself, see the table change after every step, read the M code.
-  - Modeling labs: draw the relationships of a star schema and mark the date table.
-  - DAX labs: write columns and measures; the checker compares them with a reference in every filter context.
-  - Visual labs: pick the visual, axis and value that answer a business question.
-- **An exam per track** (10 random questions, 80% to pass), a **DAX sandbox**, **spaced-repetition review** of the
-  flashcards, XP, levels, streaks and badges.
-- **A roadmap** of every lesson, lab and exam in order, with progress and the next step.
+- **A roadmap of 70 steps in 6 stages**, mapped to the PL-300 skills measured as of April 20, 2026: get started,
+  prepare data with Power Query, model the data, calculate with DAX, visualize and analyze, deploy and secure.
+- **27 lessons** in small parts. A part's check has to be answered before the next part opens. Parts mix
+  explanations, live DAX (press Run, then click a number to see why it has that value), a small working report,
+  "predict first" questions, common mistakes, flashcards and an "explain it" exercise.
+- **37 labs**, each with a worked example, hints, a checker that says what is still wrong, and a solution:
+  - Power Query (8): build the applied steps, see the table after every step, read the M code.
+  - Modeling (3): draw the relationships of a star schema and mark the date table.
+  - DAX (19): write columns and measures; the checker compares them with a reference in several filter contexts.
+  - Visuals (4): pick the visual, axis and value that answer a business question.
+  - Sharing and security (3): pick the right role and way to share, and write one row-level security rule for everyone.
+- **Exams**: 96 questions in 6 stage exams, and a mock exam of 40 weighted like the real one. Every answer is
+  explained and links to its lesson.
+- **Sandbox** for free DAX, **spaced review** of the flashcards, XP, streaks and badges.
 - **AI tutor** on a free Google Gemini or Groq model, for questions, feedback on your explanations and lab hints.
   Open **AI settings**, paste a free key ([Gemini](https://aistudio.google.com/apikey), [Groq](https://console.groq.com/keys)),
-  load the models and pick one. The key stays in your browser and is passed to the provider only through this site.
+  load the models and pick one. The key stays in your browser and passes through this site to the provider only.
+  If a model is retired or busy, another free one answers.
 
 ## Deploy on Vercel
 
@@ -55,18 +57,26 @@ erase each other's work. The Progress page can also export and import a JSON bac
 npm install
 cp .env.example .env.local   # fill in APP_USERNAME and APP_PASSWORD
 npm run dev                  # http://localhost:3000
-npm test                     # DAX engine, Power Query, lab checkers, content and API tests
+npm test                     # engines, labs, content, progress, API and security tests
 ```
 
 `scripts/dev.mjs` mimics Vercel: it runs `middleware.js`, the `api/*` functions and serves `public/`.
 
 ## How it is built
 
-- `public/` is a static single-page app in plain ES modules (no build step).
-  - `js/dax.js`: DAX engine (filter and row context, context transition, CALCULATE with filter modifiers,
-    relationships, iterators, time intelligence).
-  - `js/pq.js`: Power Query step engine that also writes the M code.
-  - `js/checks.js`: lab checkers; `js/curriculum.js`: tracks, labs and badges; `content/`: lessons and lab briefs
-    in Markdown with `:::` blocks.
-- `middleware.js` protects every page and API behind the signed session cookie set by `api/login.js`.
-- `api/progress.js` reads and writes the gist; `api/ask.js` and `api/models.js` call Gemini or Groq (`lib/ai.js`, fixed hosts only).
+`public/` is a single-page app in plain ES modules: no framework, no build step, one dependency on the server.
+
+| Where | What |
+|---|---|
+| `js/dax/` | the DAX engine: `parse.js`, `values.js` (types, formats), `functions.js` (108 functions), `engine.js` (contexts, relationships, CALCULATE) |
+| `js/pq/` | Power Query: `query.js` runs the steps, `m.js` reads and writes M |
+| `js/data.js` | the Velo Tunis dataset, generated the same way every time |
+| `js/curriculum.js`, `js/labs.js`, `content/` | the course map, the labs, and the lessons, briefs and questions in Markdown with `:::` blocks |
+| `js/checks.js` | the lab checkers; the page and the tests use the same ones |
+| `js/course.js`, `js/merge.js`, `js/store.js` | progress rules, merging of two devices, saving and syncing |
+| `js/views/`, `js/workspaces.js`, `js/cell.js`, `js/viz.js` | the pages, the lab workspaces, the DAX cell, the charts |
+| `middleware.js`, `api/`, `lib/` | sign-in with a signed cookie, progress in the gist, calls to Gemini or Groq (fixed hosts only) |
+
+To add a lesson, write `content/lessons/<id>.md` and list it in `js/curriculum.js`. To add a lab, add its brief to
+`content/labs/` and its data to `js/labs.js`. `npm test` runs every formula, solves every lab with its own solution
+and checks that lessons, labs and questions fit the course map. Never rename an existing id: saved progress uses it.

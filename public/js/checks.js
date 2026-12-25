@@ -57,7 +57,7 @@ function dax(lab, code, model) {
 }
 
 export const labQueries = (lab) => Object.fromEntries(Object.entries(lab.queries).map(([name, raw]) => [name, sourceTable(raw, lab.headers)]));
-export const runLab = (lab, steps) => { const q = labQueries(lab), [name] = Object.keys(q); return runQuery({ name, source: q[name], steps }, q); }; // the first query is the one to edit
+const runLab = (lab, steps) => { const q = labQueries(lab), [name] = Object.keys(q); return runQuery({ name, source: q[name], steps }, q); }; // the first query is the one to edit
 
 function pq(lab, work) {
   const steps = work || [], got = runLab(lab, steps), target = runLab(lab, lab.solution).tables.at(-1);

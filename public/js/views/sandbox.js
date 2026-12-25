@@ -23,7 +23,7 @@ export default function sandbox(el) {
   const saved = getState().sandbox;
   el.innerHTML = `<h1>DAX sandbox</h1><p class="lead">Write measures and columns, run them, and click a number to see where it comes from.</p>
     <div class="split wide"><section class="main"></section><aside><h2>Fields</h2><div class="field-list"></div><h2>Functions</h2><input type="search" placeholder="Search ${Object.keys(FUNCTIONS).length} functions" aria-label="Search the functions"><div class="function-list">${functionsHtml("")}</div></aside></div>`;
-  const cell = daxCell(el.querySelector(".main"), { code: saved?.code || EXAMPLE, by: saved?.by ?? "Date[Month]", filter: saved?.filter ?? "Date[Year]:2026", visual: saved?.visual || "matrix", base: BASE, controls: true, auto: true, onInput: keep });
+  const cell = daxCell(el.querySelector(".main"), { code: saved?.code || EXAMPLE, by: saved?.by ?? "Date[Quarter]", filter: saved?.filter ?? "Date[Year]:2026", visual: saved?.visual || "matrix", base: BASE, controls: true, auto: true, onInput: keep });
   function keep({ code, by, filter, visual }) { update((s) => { s.sandbox = { code, by, filter, visual, at: Date.now() }; }); }
   cell.extra.innerHTML = `<button type="button" class="link" data-action="example">Load the example</button>`;
   const insert = (text) => cell.editor.insert(text);

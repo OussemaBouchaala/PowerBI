@@ -88,7 +88,6 @@ const FUNCTIONS = {
   "Duration.Days": number((n) => n),
   "List.Contains": (list, v) => need("List", list).includes(v),
 };
-export const M_FUNCTIONS = Object.keys(FUNCTIONS);
 
 export function parseM(src) {
   const p = new M(tokenize(src, RULES, (c) => { throw new PqError(`Expression.SyntaxError: ${c === '"' ? "A text value is missing its closing quote." : `Unexpected "${c}".`}`); }));

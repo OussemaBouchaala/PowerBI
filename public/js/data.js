@@ -1,7 +1,7 @@
 // The sample model behind every lesson and lab: "Velo Tunis", a made-up bike shop chain in five Tunisian cities.
 // Amounts are in TND. The seeds are fixed, so every learner and every test sees the same numbers.
 
-import { MONTHS, iso, addDays, daysInMonth, parts } from "./dax/values.js";
+import { MONTHS, addDays, daysInMonth, parts } from "./dax/values.js";
 
 const random = (seed) => () => { // mulberry32
   seed = (seed + 0x6d2b79f5) >>> 0;

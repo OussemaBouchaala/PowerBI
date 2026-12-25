@@ -5,6 +5,7 @@ import { confirmed, icon, on } from "../ui.js";
 import { MOCK, TRACKS } from "../curriculum.js";
 import { lessonOf, nextStep, shuffle, trackOf } from "../course.js";
 import { award, getState, loadText, update } from "../store.js";
+import { nextLink } from "./home.js";
 
 const KEY = "pbi-exam", PASS = 80;
 const pool = async (track) => parseQuestions(await loadText(`exams/${track}`)).map((q) => ({ ...q, track, options: shuffle(q.options) }));
@@ -47,7 +48,7 @@ export default async function examView(el, id) {
     const entry = ({ q, i }) => { const lesson = lessonOf(q.lesson); return `<li><p class="question">${inline(q.q)}</p><p>${q.options[answers[i]] ? `Your answer: ${inline(q.options[answers[i]].text)}<br>` : "Not answered.<br>"}<b>Right answer: ${inline(q.options.find((o) => o.correct).text)}</b></p><p>${inline(q.why)}${lesson ? ` <a href="#/lesson/${lesson.id}">Read: ${esc(lesson.title)}</a>` : ""}</p></li>`; };
     el.innerHTML = `<h1>${passed ? "Passed" : "Not yet"}: ${pct}%</h1><p class="lead">${right.filter(Boolean).length} of ${questions.length} right. ${passed ? "Well done." : `You need ${PASS}%. Read the explanations, then try again with new questions.`}</p>
       ${mock ? `<ul class="areas">${areas.map(([t, is]) => `<li><span>${esc(t.title)}</span><progress max="100" value="${score(is)}" aria-label="${esc(t.title)}"></progress><b>${score(is)}%</b></li>`).join("")}</ul>` : ""}
-      <p class="row">${next ? `<a class="btn primary" href="${next.href}">Next: ${esc(next.title)} ${icon("next")}</a>` : ""}<button type="button" class="btn${passed ? "" : " primary"}" data-action="start">Take it again</button><a href="#/">Roadmap</a></p>
+      <p class="row">${next ? nextLink(next) : ""}</p><p class="row"><button type="button" class="btn${passed ? "" : " primary"}" data-action="start">Take it again</button><a href="#/">Back to the roadmap</a></p>
       ${wrong.length ? `<h2>To review</h2><ol class="reviewed">${wrong.map(entry).join("")}</ol>` : ""}${wrong.length < questions.length ? `<details><summary>Questions you got right</summary><ol class="reviewed">${questions.map((q, i) => ({ q, i })).filter(({ i }) => right[i]).map(entry).join("")}</ol></details>` : ""}`;
     run = null;
     scrollTo(0, 0);

@@ -19,4 +19,4 @@ Six correct relationships, one of them inactive, and the date table is marked.
 ## Hints
 - Stock has a product and a date, but no customer.
 - Between Sales and Date only one relationship can be active: the one on OrderDate.
-- Click a relationship in the list to change its direction or to make it inactive.
+- Each relationship in the list below the diagram has a direction and an Active box.

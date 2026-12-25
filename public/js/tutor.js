@@ -1,7 +1,7 @@
 // The AI tutor's chat and its settings, both in popups.
 
 import { esc } from "./render.js";
-import { icon, on, options, popup, secret, wireSecret } from "./ui.js";
+import { on, options, popup, secret, wireSecret } from "./ui.js";
 import { aiReady, api, ask, getAi, session, setAi } from "./store.js";
 import { answerIn, markdown, NO_AI } from "./blocks.js";
 

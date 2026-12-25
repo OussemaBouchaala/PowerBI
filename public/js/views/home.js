@@ -6,7 +6,9 @@ import { COURSE, MOCK, TRACKS } from "../curriculum.js";
 import { dueCards, isDone, nextStep, progressOf, trackOf } from "../course.js";
 import { getState } from "../store.js";
 
-export const KIND = { lesson: "Lesson", lab: "Lab", exam: "Exam" };
+const KIND = { lesson: "Lesson", lab: "Lab", exam: "Exam" };
+/** The way on to the next step: a button and the step's name. */
+export const nextLink = (s) => `<a class="btn primary big" href="${s.href}">Next ${s.kind} ${icon("next")}</a> <span>${esc(s.title)}</span>`;
 const hours = (minutes) => (minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`);
 const bar = ({ done, total }, label) => `<progress max="${total}" value="${done}" aria-label="${esc(label)}: ${done} of ${total} steps done"></progress>`;
 

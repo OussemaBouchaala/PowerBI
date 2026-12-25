@@ -38,7 +38,7 @@ function calling(text) {
   return {};
 }
 /** names() lists what can be completed. Returns { value, set, insert, focus }. */
-export function daxEditor(host, { value, label, names, onInput = () => {}, onRun = () => {} }) {
+function daxEditor(host, { value, label, names, onInput = () => {}, onRun = () => {} }) {
   host.innerHTML = `<div class="editor"><pre aria-hidden="true"></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="${esc(label)}"></textarea></div><p class="assist"></p>`;
   const pre = host.querySelector("pre"), ta = host.querySelector("textarea"), assist = host.querySelector(".assist");
   const before = () => ta.value.slice(0, ta.selectionStart), word = () => before().match(/(?:'[^'\n]*'?|\w*)(?:\[[^\]\n]*)?$/)[0];
@@ -87,7 +87,7 @@ function whyHtml(engine, name, filters, view) {
 }
 
 /** Shows what the definitions give, and answers "Why this number?" when a number of the matrix is clicked. */
-export function showResult(out, { code, base = "", by = "", filter = "", visual = "matrix", model = getModel() }) {
+function showResult(out, { code, base = "", by = "", filter = "", visual = "matrix", model = getModel() }) {
   const { engine, defined, errors } = build(model, code, base), filters = readFilters(filter), html = [];
   const attempt = (fn, text) => { try { return fn(); } catch (e) { if (!(e instanceof DaxError)) throw e; errors.push({ text, message: e.message, hint: e.hint }); } };
   const values = defined.filter((d) => d.kind !== "column").map((d) => ({ ...d, v: attempt(() => engine.measure(d.name, filters), d.name) })); // finds the ones that fail or return a table
@@ -107,20 +107,22 @@ export function showResult(out, { code, base = "", by = "", filter = "", visual 
     const { row, col } = btn.dataset, r = result.rows[row], place = r ? [...filters, colFilter(result.by.table, result.by.col, r.key)] : filters;
     out.querySelector(".chosen")?.classList.remove("chosen");
     btn.classList.add("chosen");
-    out.querySelector(".why").innerHTML = whyHtml(engine, measures[col], place, { selected: filters, scope: r ? [result.by] : [] });
+    const why = out.querySelector(".why");
+    why.innerHTML = whyHtml(engine, measures[col], place, { selected: filters, scope: r ? [result.by] : [] });
+    why.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   return engine;
 }
 
 /** What the editor can complete: measures, columns, then functions. */
-export const namesOf = (engine) => [...[...engine.measures.values()].map((m) => `[${m.name}]`), ...Object.keys(engine.model.tables).flatMap((t) => engine.columns(t).map((c) => written(t, c))), ...Object.keys(FUNCTIONS).map((f) => `${f}(`)];
+const namesOf = (engine) => [...[...engine.measures.values()].map((m) => `[${m.name}]`), ...Object.keys(engine.model.tables).flatMap((t) => engine.columns(t).map((c) => written(t, c))), ...Object.keys(FUNCTIONS).map((f) => `${f}(`)];
 
 /** An editor with its result. opts: code, base, by, filter, visual, model, label, controls (rows, filter and visual can be changed), onInput, auto. */
 export function daxCell(host, opts) {
   const view = { by: "", filter: "", visual: "matrix", ...opts }, model = opts.model || getModel();
   let engine = build(model, opts.code, opts.base).engine;
   const place = [view.by && `Rows: ${view.by}`, view.filter && `Filter: ${view.filter.replaceAll("]:", "] = ").replaceAll(";", ", ")}`].filter(Boolean).join(" · ");
-  host.innerHTML = `<div class="cell"><div class="code-box"></div><div class="row"><button type="button" class="btn primary" data-action="run" title="Ctrl+Enter">${icon("play")} Run</button>${opts.controls
+  host.innerHTML = `<div class="cell"><div class="code-box"></div><div class="row"><button type="button" class="btn${opts.auto ? " primary" : ""}" data-action="run" title="Ctrl+Enter">${icon("play")} Run</button>${opts.controls
     ? `<label>Rows <select name="by">${options([["", "Total only"], ...AXES], view.by)}</select></label><label>Filter <select name="col">${options([["", "None"], ...AXES], view.filter.split(":")[0])}</select></label><select name="value" aria-label="Filter value"></select>
       <label>Show as <select name="visual">${options([["matrix", "Matrix"], ["bar", "Bar chart"], ["column", "Column chart"], ["line", "Line chart"], ["pie", "Pie chart"], ["card", "Card"]], view.visual)}</select></label>`
     : `<small class="muted">${esc(place)}</small>`}<span class="extra"></span></div><div class="out" aria-live="polite"></div></div>`;

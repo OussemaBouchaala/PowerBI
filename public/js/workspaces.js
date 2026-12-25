@@ -103,7 +103,8 @@ function model(host, lab, saved, save) {
     svg.innerHTML = rels.map((r) => {
       const a = box(r.from), b = box(r.to);
       if (!a || !b) return "";
-      const right = a.x < b.x, x1 = (right ? a.right : a.x) - o.x, x2 = (right ? b.x : b.right) - o.x, y1 = a.y + a.height / 2 - o.y, y2 = b.y + b.height / 2 - o.y, bend = (x1 + x2) / 2;
+      const below = Math.abs(a.x - b.x) < 9, right = below ? a.right + 40 < o.right : a.x < b.x, back = below ? !right : right; // tables above each other are joined on their outer side
+      const x1 = (right ? a.right : a.x) - o.x, x2 = (back ? b.x : b.right) - o.x, y1 = a.y + a.height / 2 - o.y, y2 = b.y + b.height / 2 - o.y, bend = below ? x1 + (right ? 26 : -26) : (x1 + x2) / 2;
       return `<path class="${r.inactive ? "inactive" : ""}" d="M${x1} ${y1}C${bend} ${y1} ${bend} ${y2} ${x2} ${y2}"/><circle cx="${x1}" cy="${y1}" r="3.5"/><circle cx="${x2}" cy="${y2}" r="3.5"/>`;
     }).join("");
   };

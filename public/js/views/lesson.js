@@ -6,7 +6,7 @@ import { labsOf } from "../curriculum.js";
 import { lessonOf, nextStep, syncCards, trackOf } from "../course.js";
 import { award, getState, loadText, update } from "../store.js";
 import { renderBlocks } from "../blocks.js";
-import { KIND } from "./home.js";
+import { nextLink } from "./home.js";
 
 export default async function lessonView(el, id) {
   const lesson = lessonOf(id);
@@ -34,7 +34,7 @@ export default async function lessonView(el, id) {
     bar.setAttribute("aria-label", `Parts done: ${bar.value} of ${bar.max}`);
     if (!done) { footer.innerHTML = `<button type="button" class="btn primary big" data-action="go">${shown < end ? `Continue: ${esc(parts[shown + 1].title)}` : "Finish the lesson"} ${icon("next")}</button>`; return; }
     const labs = labsOf(id).filter((l) => !getState().labs[l.id]?.passed), next = labs[0] || nextStep(getState(), id);
-    footer.innerHTML = `<p class="label">${icon("check")} Lesson done</p>${next ? `<p class="row"><a class="btn primary big" href="${next.href}">${KIND[next.kind]}: ${esc(next.title)} ${icon("next")}</a><a href="#/track/${lesson.track}">Back to the roadmap</a></p>` : `<p><a href="#/">Back to the roadmap</a></p>`}`;
+    footer.innerHTML = `<p class="label">${icon("check")} Lesson done</p>${next ? `<p class="row">${nextLink(next)}</p>` : ""}<p><a href="#/track/${lesson.track}">Back to the roadmap</a></p>`;
   };
   for (let i = 0; i <= (mine().done ? end : Math.min(end, Math.max(first, mine().part || 0))); i++) showPart(i);
   foot();

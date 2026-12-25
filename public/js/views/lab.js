@@ -9,7 +9,7 @@ import { answerIn, renderBlocks } from "../blocks.js";
 import { checkLab } from "../checks.js";
 import { getModel } from "../data.js";
 import { WORKSPACES } from "../workspaces.js";
-import { KIND } from "./home.js";
+import { nextLink } from "./home.js";
 
 export default async function labView(el, id) {
   const lab = LABS.find((l) => l.id === id);
@@ -32,7 +32,7 @@ export default async function labView(el, id) {
     const res = checkLab(lab, space.work(), getModel()), next = res.ok && nextStep(getState(), id);
     save({ work: space.work(), checks: (mine().checks || 0) + 1, passed: Boolean(mine().passed || res.ok) });
     if (res.ok) award(`lab:${id}`, mine().solutionShown ? 40 : 100);
-    $(".results").innerHTML = `${res.ok ? `<div class="block key"><p class="label">${icon("check")} Lab passed</p>${next ? `<p class="row"><a class="btn primary" href="${next.href}">${KIND[next.kind]}: ${esc(next.title)} ${icon("next")}</a></p>` : ""}</div>` : ""}
+    $(".results").innerHTML = `${res.ok ? `<div class="block key"><p class="label">${icon("check")} Lab passed</p>${next ? `<p class="row">${nextLink(next)}</p>` : ""}</div>` : ""}
       <ul class="checks">${res.results.map((r) => `<li class="${r.ok ? "ok" : "ko"}">${icon(r.ok ? "check" : "close")}<span><b>${esc(r.name)}</b> ${esc(r.message)}</span></li>`).join("")}</ul>`;
     $(".results").scrollIntoView({ block: "nearest", behavior: "smooth" });
     state();
